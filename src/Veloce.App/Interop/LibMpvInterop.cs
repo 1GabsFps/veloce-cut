@@ -98,6 +98,14 @@ public static class LibMpvInterop
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mpv_terminate_destroy(IntPtr handle);
 
+    /// <summary>Returns a pointer to an mpv_event (owned by mpv). timeout=0 → non-blocking.</summary>
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    public static extern IntPtr mpv_wait_event(IntPtr handle, double timeout);
+
+    /// <summary>Reads mpv_event.event_id (first int field of the struct).</summary>
+    public static int ReadEventId(IntPtr eventPtr) =>
+        eventPtr == IntPtr.Zero ? 0 : Marshal.ReadInt32(eventPtr);
+
     public static int MpvCommand(IntPtr handle, params string[] args)
     {
         if (handle == IntPtr.Zero || args == null || args.Length == 0) return -1;

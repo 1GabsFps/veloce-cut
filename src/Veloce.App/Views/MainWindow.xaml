@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
         xmlns:wf="clr-namespace:System.Windows.Forms;assembly=System.Windows.Forms"
-        Title="VELOCE"
+        Title="{Binding Loc.WindowTitle}"
         Icon="pack://application:,,,/Assets/icon.png"
         Height="820" Width="1280"
         MinHeight="640" MinWidth="1060"
@@ -27,10 +27,19 @@
         <!-- 0. Top Bar -->
         <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                <ui:Button Appearance="Secondary" Click="OnOpenVideoClicked" Padding="14,6">
+                <!-- Language Switcher Button -->
+                <ui:Button Appearance="Secondary" Click="OnToggleLanguageClicked"
+                           ToolTip="{Binding Loc.LanguageToggleTooltip}"
+                           Padding="10,6" Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.LanguageToggleButtonText}" FontWeight="Bold" FontSize="12"/>
+                    </StackPanel>
+                </ui:Button>
+
+                <ui:Button Appearance="Secondary" Click="OnOpenVideoClicked" ToolTip="{Binding Loc.OpenVideoTooltip}" Padding="14,6">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <ui:SymbolIcon Symbol="Folder20" Margin="0,0,8,0"/>
-                        <TextBlock Text="Abrir Vídeo..." FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Loc.SelectVideoPrompt}" FontWeight="SemiBold"/>
                     </StackPanel>
                 </ui:Button>
             </StackPanel>
@@ -41,8 +50,6 @@
                     <Border Width="1" Height="14" Background="#333333" Margin="0,0,10,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding VideoTitle}" FontSize="14" FontWeight="SemiBold" Foreground="#FFFFFF" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
-                <TextBlock Text="Atalhos: Espaço (Play), Setas (Frame a Frame), I / O ([A] e [B]), Delete (Recortar), Ctrl+Z (Desfazer), Ctrl+Enter (Renderizar)"
-                           FontSize="11" Foreground="#666666" Margin="0,2,0,0"/>
             </StackPanel>
         </DockPanel>
 
@@ -67,8 +74,8 @@
 
                 <!-- Message & Status -->
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                    <TextBlock Text="Motor de Motion Blur não encontrado" FontWeight="Bold" FontSize="13" Foreground="#FFFFFF"/>
-                    <TextBlock Text="O Tekno Blur é necessário para renderizar os clipes. Deseja baixar e configurar automaticamente?"
+                    <TextBlock Text="{Binding Loc.EngineMissingTitle}" FontWeight="Bold" FontSize="13" Foreground="#FFFFFF"/>
+                    <TextBlock Text="{Binding Loc.EngineMissingSubtitle}"
                                FontSize="12" Foreground="#AAAAAA" Margin="0,2,0,0"
                                Visibility="{Binding IsBootstrapping, Converter={StaticResource InverseBooleanToVisibilityConverter}}"/>
 
@@ -82,7 +89,7 @@
                 <!-- Action Button -->
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="16,0,0,0">
                     <ui:Button Appearance="Primary"
-                               Content="⚡ Instalar Motor Automaticamente"
+                               Content="{Binding Loc.InstallEngineButtonText}"
                                Click="OnBootstrapEngineClicked"
                                Visibility="{Binding IsBootstrapping, Converter={StaticResource InverseBooleanToVisibilityConverter}}"
                                FontWeight="Bold" Padding="16,8"/>
@@ -114,7 +121,8 @@
                         <!-- Primary Action Button -->
                         <ui:Button x:Name="BtnStartRender"
                                    Appearance="Primary"
-                                   Content="⚡ CORTAR &amp; APLICAR BLUR"
+                                   Content="{Binding Loc.CutAndApplyBlurButtonText}"
+                                   ToolTip="{Binding Loc.CutAndApplyBlurTooltip}"
                                    Click="OnStartRenderClicked"
                                    Visibility="{Binding IsRendering, Converter={StaticResource InverseBooleanToVisibilityConverter}}"
                                    IsEnabled="{Binding CanEditTimeline}"
@@ -125,7 +133,7 @@
                         <!-- Cancel Button -->
                         <ui:Button x:Name="BtnCancelRender"
                                    Appearance="Secondary"
-                                   Content="✖ Cancelar Render"
+                                   Content="{Binding Loc.CancelButtonText}"
                                    Click="OnCancelRenderClicked"
                                    Visibility="{Binding IsRendering, Converter={StaticResource BooleanToVisibilityConverter}}"
                                    Foreground="#FF6B6B" FontWeight="SemiBold"
@@ -134,7 +142,7 @@
 
                         <!-- Open Output Folder Button -->
                         <ui:Button Appearance="Secondary"
-                                   Content="📁 Abrir Pasta de Saída"
+                                   Content="{Binding Loc.OpenFolderButtonText}"
                                    Click="OnOpenFolderClicked"
                                    Visibility="{Binding HasCompletedRender, Converter={StaticResource BooleanToVisibilityConverter}}"
                                    FontWeight="SemiBold"
@@ -150,10 +158,10 @@
                                 <StackPanel>
                                     <DockPanel LastChildFill="True" Margin="0,0,0,10">
                                         <ui:SymbolIcon Symbol="Flash20" Foreground="#60A5FA" Margin="0,0,8,0" DockPanel.Dock="Left"/>
-                                        <TextBlock Text="MOTION BLUR" FontWeight="Bold" FontSize="12" Foreground="#EEEEEE" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Loc.MotionBlurSectionTitle}" FontWeight="Bold" FontSize="12" Foreground="#EEEEEE" VerticalAlignment="Center"/>
                                     </DockPanel>
 
-                                    <TextBlock Text="Preset Selecionado:" FontSize="11" Foreground="#AAAAAA" Margin="0,0,0,6"/>
+                                    <TextBlock Text="{Binding Loc.PresetNameLabel}" FontSize="11" Foreground="#AAAAAA" Margin="0,0,0,6"/>
                                     <ComboBox ItemsSource="{Binding BlurPresets}"
                                               SelectedItem="{Binding SelectedBlurPreset, Mode=TwoWay}"
                                               HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,8"
@@ -169,11 +177,11 @@
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
 
-                                    <ui:Button Appearance="Secondary" Click="OnEditPresetClicked" ToolTip="Ajustar Sliders ou Adicionar/Editar Presets"
+                                    <ui:Button Appearance="Secondary" Click="OnEditPresetClicked" ToolTip="{Binding Loc.EditPresetTooltip}"
                                                HorizontalAlignment="Stretch" Padding="8,7" Margin="0,0,0,8">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                             <ui:SymbolIcon Symbol="Settings20" Foreground="#AAAAAA" Margin="0,0,6,0"/>
-                                            <TextBlock Text="Configurar Preset" FontWeight="SemiBold" FontSize="12"/>
+                                            <TextBlock Text="{Binding Loc.PresetEditorTitle}" FontWeight="SemiBold" FontSize="12"/>
                                         </StackPanel>
                                     </ui:Button>
 
@@ -191,10 +199,10 @@
                                 <StackPanel>
                                     <DockPanel LastChildFill="True" Margin="0,0,0,10">
                                         <ui:SymbolIcon Symbol="ArrowExportUp20" Foreground="#60A5FA" Margin="0,0,8,0" DockPanel.Dock="Left"/>
-                                        <TextBlock Text="EXPORTAÇÃO" FontWeight="Bold" FontSize="12" Foreground="#EEEEEE" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Loc.CompressionSectionTitle}" FontWeight="Bold" FontSize="12" Foreground="#EEEEEE" VerticalAlignment="Center"/>
                                     </DockPanel>
 
-                                    <TextBlock Text="Compressão HandBrake:" FontSize="11" Foreground="#AAAAAA" Margin="0,0,0,6"/>
+                                    <TextBlock Text="{Binding Loc.CompressionToggleSubtitle}" FontSize="11" Foreground="#AAAAAA" Margin="0,0,0,6"/>
                                     <ComboBox ItemsSource="{Binding CompressionPresets}"
                                               SelectedItem="{Binding SelectedCompressionPreset, Mode=TwoWay}"
                                               HorizontalAlignment="Stretch" Height="34" Margin="0,0,0,12"
@@ -210,8 +218,8 @@
                                         </ComboBox.ItemTemplate>
                                     </ComboBox>
 
-                                    <CheckBox Content="Mixar faixas de áudio"
-                                              ToolTip="Mixar faixa de jogo com faixa de microfone em uma só"
+                                    <CheckBox Content="{Binding Loc.MixAudioTitle}"
+                                              ToolTip="{Binding Loc.MixAudioTooltip}"
                                               IsChecked="{Binding MixAudioTracks, Mode=TwoWay}"
                                               FontWeight="Medium"
                                               FontSize="12"/>
@@ -248,8 +256,8 @@
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                                     Visibility="{Binding HasVideoLoaded, Converter={StaticResource InverseBooleanToVisibilityConverter}}">
                             <TextBlock Text="🎬" FontSize="44" HorizontalAlignment="Center" Margin="0,0,0,8" Opacity="0.8"/>
-                            <TextBlock Text="Arraste seu vídeo de gameplay aqui para cortar" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#CCCCCC"/>
-                            <TextBlock Text="Suporta clipes ShadowPlay, OBS, Medal (60, 120 e 240 FPS)" FontSize="12" HorizontalAlignment="Center" Foreground="#666666" Margin="0,4,0,0"/>
+                            <TextBlock Text="{Binding Loc.DragDropHint}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="#CCCCCC"/>
+                            <TextBlock Text="{Binding Loc.SupportedFormatsHint}" FontSize="12" HorizontalAlignment="Center" Foreground="#666666" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -305,6 +313,11 @@
                                 CornerRadius="2"
                                 IsHitTestVisible="False"/>
 
+                        <!-- Seam markers: joins left by previous cuts (amber ticks) -->
+                        <Canvas x:Name="SeamMarkersCanvas" Canvas.Left="0" Canvas.Top="0" Height="36"
+                                Width="{Binding ElementName=TimelineCanvas, Path=ActualWidth}"
+                                IsHitTestVisible="False"/>
+
                         <!-- Playhead Line (2px white traversing full 36px) -->
                         <Line x:Name="PlayheadLine" X1="0" Y1="0" X2="0" Y2="36" Stroke="#FFFFFF" StrokeThickness="2" IsHitTestVisible="False"/>
 
@@ -329,26 +342,27 @@
                         <StackPanel Grid.Column="0" Orientation="Vertical" VerticalAlignment="Center" Margin="0,0,8,0">
                             <TextBlock Text="{Binding CurrentTimeText}" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="12" FontWeight="Bold" Foreground="#FFFFFF"/>
                             <TextBlock Text="{Binding SelectionDurationText}" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="11" Foreground="#888888" Margin="0,1,0,0"/>
+                            <TextBlock Text="{Binding CutSummaryText}" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="11" Foreground="#F59E0B" Margin="0,1,0,0"/>
                         </StackPanel>
 
                         <!-- Center: Grouped Transport Controls -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                             <!-- Navigation -->
-                            <ui:Button Appearance="Secondary" ToolTip="Início do vídeo (Home)" Click="OnJumpToStartClicked" Padding="6,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" ToolTip="{Binding Loc.JumpToStartTooltip}" Click="OnJumpToStartClicked" Padding="6,5" Margin="0,0,2,0">
                                 <ui:SymbolIcon Symbol="Previous20"/>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" ToolTip="-60s (PageDown)" Click="OnStepBack60SecClicked" Padding="5,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" ToolTip="{Binding Loc.StepBack60SecTooltip}" Click="OnStepBack60SecClicked" Padding="5,5" Margin="0,0,2,0">
                                 <TextBlock Text="-60s" FontSize="11" FontWeight="SemiBold"/>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" ToolTip="Keyframe Anterior (Seta Baixo)" Click="OnPrevKeyframeClicked" Padding="6,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" ToolTip="{Binding Loc.PrevKeyframeTooltip}" Click="OnPrevKeyframeClicked" Padding="6,5" Margin="0,0,2,0">
                                 <ui:SymbolIcon Symbol="ChevronDoubleLeft20"/>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" ToolTip="Voltar 1 frame exato (Seta Esquerda)" Click="OnStepBackClicked" Padding="6,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" ToolTip="{Binding Loc.StepBack1FrameTooltip}" Click="OnStepBackClicked" Padding="6,5" Margin="0,0,2,0">
                                 <ui:SymbolIcon Symbol="ChevronLeft20"/>
                             </ui:Button>
 
                             <!-- Play / Pause -->
-                            <ui:Button x:Name="BtnPlayPause" Appearance="Secondary" ToolTip="Play / Pausar (Espaço)" Click="OnPlayPauseClicked" Padding="10,5" Margin="2,0,2,0">
+                            <ui:Button x:Name="BtnPlayPause" Appearance="Secondary" ToolTip="{Binding Loc.PlayPauseTooltip}" Click="OnPlayPauseClicked" Padding="10,5" Margin="2,0,2,0">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ui:SymbolIcon x:Name="PlayPauseIcon" Symbol="Play20" Margin="0,0,5,0"/>
                                     <TextBlock x:Name="PlayPauseText" Text="Play" FontWeight="SemiBold" FontSize="12"/>
@@ -356,52 +370,52 @@
                             </ui:Button>
 
                             <!-- Forward navigation -->
-                            <ui:Button Appearance="Secondary" ToolTip="Avançar 1 frame exato (Seta Direita)" Click="OnStepForwardClicked" Padding="6,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" ToolTip="{Binding Loc.StepForward1FrameTooltip}" Click="OnStepForwardClicked" Padding="6,5" Margin="0,0,2,0">
                                 <ui:SymbolIcon Symbol="ChevronRight20"/>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" ToolTip="Próximo Keyframe (Seta Cima)" Click="OnNextKeyframeClicked" Padding="6,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" ToolTip="{Binding Loc.NextKeyframeTooltip}" Click="OnNextKeyframeClicked" Padding="6,5" Margin="0,0,2,0">
                                 <ui:SymbolIcon Symbol="ChevronDoubleRight20"/>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" ToolTip="+60s (PageUp)" Click="OnStepForward60SecClicked" Padding="5,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" ToolTip="{Binding Loc.StepForward60SecTooltip}" Click="OnStepForward60SecClicked" Padding="5,5" Margin="0,0,2,0">
                                 <TextBlock Text="+60s" FontSize="11" FontWeight="SemiBold"/>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" ToolTip="Fim do vídeo (End)" Click="OnJumpToEndClicked" Padding="6,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" ToolTip="{Binding Loc.JumpToEndTooltip}" Click="OnJumpToEndClicked" Padding="6,5" Margin="0,0,2,0">
                                 <ui:SymbolIcon Symbol="Next20"/>
                             </ui:Button>
 
                             <Separator Width="1" Height="18" Background="#2D2D2D" Margin="4,0,4,0"/>
 
                             <!-- Markers [A] and [B] -->
-                            <ui:Button Appearance="Secondary" Click="OnSetMarkerAClicked" ToolTip="Definir Início [A] (Atalho: A, I ou [)" Padding="9,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" Click="OnSetMarkerAClicked" ToolTip="{Binding Loc.SetMarkerATooltip}" Padding="9,5" Margin="0,0,2,0">
                                 <TextBlock Text="[ A" FontWeight="Bold" Foreground="#60A5FA" FontSize="12"/>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" Click="OnClearSelectionClicked" ToolTip="Limpar Seleção (Atalho: X)" Padding="7,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" Click="OnClearSelectionClicked" IsEnabled="{Binding HasActiveSelection}" ToolTip="{Binding Loc.ClearSelectionTooltip}" Padding="7,5" Margin="0,0,2,0">
                                 <ui:SymbolIcon Symbol="Dismiss16" Foreground="#888888"/>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" Click="OnSetMarkerBClicked" ToolTip="Definir Fim [B] (Atalho: B, O ou ])" Padding="9,5" Margin="0,0,2,0">
+                            <ui:Button Appearance="Secondary" Click="OnSetMarkerBClicked" ToolTip="{Binding Loc.SetMarkerBTooltip}" Padding="9,5" Margin="0,0,2,0">
                                 <TextBlock Text="B ]" FontWeight="Bold" Foreground="#60A5FA" FontSize="12"/>
                             </ui:Button>
 
                             <Separator Width="1" Height="18" Background="#2D2D2D" Margin="4,0,4,0"/>
 
                             <!-- Cut and Undo -->
-                            <ui:Button Appearance="Secondary" Click="OnDeleteSelectionClicked" ToolTip="Remove o trecho selecionado da timeline (Tecla Delete)" Padding="10,5" Margin="0,0,3,0">
+                            <ui:Button Appearance="Secondary" Click="OnDeleteSelectionClicked" IsEnabled="{Binding HasActiveSelection}" ToolTip="{Binding Loc.CutButtonTooltip}" Padding="10,5" Margin="0,0,3,0">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <ui:SymbolIcon Symbol="Cut20" Foreground="#FF6B6B" Margin="0,0,5,0"/>
-                                    <TextBlock Text="Recortar" FontWeight="SemiBold" Foreground="#FF6B6B" FontSize="12"/>
+                                    <TextBlock Text="{Binding Loc.CutButtonText}" FontWeight="SemiBold" Foreground="#FF6B6B" FontSize="12"/>
                                 </StackPanel>
                             </ui:Button>
-                            <ui:Button Appearance="Secondary" Click="OnUndoClicked" ToolTip="Desfaz o último corte (Ctrl+Z)" Padding="8,5">
+                            <ui:Button Appearance="Secondary" Click="OnUndoClicked" IsEnabled="{Binding CanUndo}" ToolTip="{Binding Loc.UndoButtonTooltip}" Padding="8,5">
                                 <ui:SymbolIcon Symbol="ArrowUndo20" Foreground="#AAAAAA"/>
                             </ui:Button>
                         </StackPanel>
 
                         <!-- Right: Discrete Clickable [A] and [B] Badges -->
                         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0">
-                            <Border Background="#16222F" BorderBrush="#253545" BorderThickness="1" CornerRadius="4" Padding="7,4" Margin="0,0,4,0" Cursor="Hand" ToolTip="Clique para pular para o Marcador [A]" MouseLeftButtonDown="OnJumpToMarkerAClicked">
+                            <Border Background="#16222F" BorderBrush="#253545" BorderThickness="1" CornerRadius="4" Padding="7,4" Margin="0,0,4,0" Cursor="Hand" ToolTip="{Binding Loc.JumpToMarkerATooltip}" MouseLeftButtonDown="OnJumpToMarkerAClicked">
                                 <TextBlock Text="{Binding MarkerAText}" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="11" FontWeight="SemiBold" Foreground="#60A5FA"/>
                             </Border>
-                            <Border Background="#2B1717" BorderBrush="#452323" BorderThickness="1" CornerRadius="4" Padding="7,4" Cursor="Hand" ToolTip="Clique para pular para o Marcador [B]" MouseLeftButtonDown="OnJumpToMarkerBClicked">
+                            <Border Background="#2B1717" BorderBrush="#452323" BorderThickness="1" CornerRadius="4" Padding="7,4" Cursor="Hand" ToolTip="{Binding Loc.JumpToMarkerBTooltip}" MouseLeftButtonDown="OnJumpToMarkerBClicked">
                                 <TextBlock Text="{Binding MarkerBText}" FontFamily="Consolas, Cascadia Mono, monospace" FontSize="11" FontWeight="SemiBold" Foreground="#F87171"/>
                             </Border>
                         </StackPanel>

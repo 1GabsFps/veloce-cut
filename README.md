@@ -1,7 +1,13 @@
 <div align="center">
   <img src="assets/logo.png" width="115" alt="VELOCE Logo" />
   <h1>⚡ VELOCE</h1>
-  <p><strong>Corte Frame-Accurate Estilo Avidemux + Motion Blur Cinematográfico (Tekno Blur / RIFE / SVP) em 1-Click</strong></p>
+  <p><strong>Frame-Accurate Video Trimmer (Avidemux-Style) + Cinematic Motion Blur (Tekno Blur / RIFE / SVP) in 1-Click</strong></p>
+
+  <p>
+    <strong>🌐 Languages / Idiomas:</strong>
+    <strong>🇺🇸 English</strong> | 
+    <a href="README.pt-BR.md">🇧🇷 Português (Brasil)</a>
+  </p>
 
   <p>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0078D6?style=for-the-badge&logo=windows" alt="Windows x64" />
@@ -14,7 +20,7 @@
 
 ---
 
-## 🎬 Demonstração do Fluxo em Tempo Real
+## 🎬 Real-time Workflow Demo
 
 <div align="center">
   <img src="assets/veloce-demo.gif" width="100%" alt="VELOCE Workflow Demo" />
@@ -22,134 +28,134 @@
 
 ---
 
-## 💡 Por que o VELOCE?
+## 💡 Why VELOCE?
 
-Editores de clipes de gameplay (**Valorant, CS2, Call of Duty, Overwatch, Dark Souls**) gravados via **ShadowPlay, OBS ou Medal** a 60, 120 ou 240 FPS sempre sofreram com um fluxo fragmentado: abrir o vídeo no *Avidemux* ou *LosslessCut* para aparar o clipe, exportar um arquivo intermediário, arrastar para o *Tekno Blur* e depois comprimir no *HandBrake*.
+Gameplay clip editors (**Valorant, CS2, Call of Duty, Overwatch, Dark Souls**) recording clips via **ShadowPlay, OBS, or Medal** at 60, 120, or 240 FPS have long endured a fragmented editing workflow: opening clips in *Avidemux* or *LosslessCut* to trim idle footage, exporting an intermediate file, dragging it into *Tekno Blur*, and then compressing it in *HandBrake*.
 
-O **VELOCE** unifica todo esse ecossistema em uma **única estação nativa Windows 11 Fluent Dark**:
-1. **Corte Virtual Instantâneo** com precisão matemática no exato frame exibido na tela.
-2. **Concatenação Multi-Segmentos** para remover mortes ou tempos de espera no meio da partida sem perder sincronia de áudio.
-3. **Interpolação de Movimento (SVP / RIFE AI) + Frame Blending** via Tekno Blur.
-4. **Compressão Hardware-Accelerated (NVENC / AMF / QSV)** pronta para Discord, YouTube ou TikTok.
-
----
-
-## ✨ Principais Funcionalidades
-
-- 🎯 **Corte Frame-Accurate via Protocolo EDL (`edl://!no_chapters`):**
-  Renderização direta acelerada por hardware via `mpv-2.dll` (`gpu-api=d3d11`, `hwdec=auto`) com consulta síncrona de timestamp em **microssegundos (`F6`)** e busca fina (`hr-seek=always`), garantindo que o corte ocorra no exato quadro selecionado — e não no keyframe mais próximo.
-- ✂️ **Múltiplos Cortes na Timeline & Pilha de Undo (`Ctrl+Z`):**
-  Marque `[A` e `B]` e pressione `Delete` quantas vezes quiser para remover trechos no início, meio ou fim do vídeo. O FFmpeg extrai cada segmento via *fast input seeking* (`-ss / -to`) e os concatena automaticamente via `filter_complex`.
-- 🎙️ **Mixagem Automática de Áudio Multifaixa (`amix`):**
-  Grava o áudio do jogo e o microfone em faixas separadas no ShadowPlay/OBS? Com a opção **Mixar faixas de áudio**, o VELOCE detecta todas as streams de áudio com `ffprobe` e as funde em uma faixa limpa automaticamente.
-- 🌊 **Editor Completo de Presets de Motion Blur:**
-  Ajuste visualmente em sliders de alto contraste:
-  - **Modos Matemáticos de Ponderação (Weighting):** `gaussian`, `gaussian_sym`, `vegas`, `pyramid`, `equal`, `ascending`, `descending`.
-  - **Interpolação de Quadros:** `SVP` (vetores ópticos ultrarrápidos) ou `RIFE AI` (redes neurais) a `720`, `1440` ou `2880 FPS`.
-  - **Intensidade de Blur (`0.10` a `3.00`)**, **Correção Gamma (`1.00` a `2.20`)** e **Qualidade NVENC CQ (`10` a `30`)**.
-- ⚡ **Auto-Bootstrapper 1-Click:**
-  Se o motor `blur-cli.exe` não for encontrado no PC, o VELOCE exibe um banner inteligente que consulta a API do GitHub, baixa a release oficial mais recente e configura o motor automaticamente em `%LOCALAPPDATA%\VELOCE\engine`.
-- 🛡️ **Blindagem de Estabilidade & Prevenção de Processos Zumbis:**
-  Handlers globais de exceção com log de diagnóstico (`%LOCALAPPDATA%\VELOCE\logs\crash.log`) e encerramento garantido da árvore de processos (`process.Kill(entireProcessTree: true)`) ao cancelar ou fechar o app.
+**VELOCE** unifies this entire workflow into a **single, high-performance Windows 11 Fluent Dark workstation**:
+1. **Instant Virtual Trimming:** Mathematical frame accuracy matching the exact frame displayed on screen.
+2. **Multi-Segment Concatenation:** Remove multiple deaths or waiting periods throughout a match without audio desync.
+3. **Motion Interpolation (SVP / RIFE AI) + Frame Blending:** Powered by Tekno Blur / VapourSynth.
+4. **Hardware-Accelerated Compression (NVENC / AMF / QSV):** Ready for Discord, YouTube, or TikTok.
 
 ---
 
-## ⌨️ Atalhos de Teclado
+## ✨ Key Features
 
-| Atalho | Ação |
+- 🎯 **Frame-Accurate Cutting via EDL Protocol (`edl://!no_chapters`):**
+  Direct hardware-accelerated playback via `mpv-2.dll` (`gpu-api=d3d11`, `hwdec=auto`) with synchronous microsecond timestamp queries (`F6`) and fine seeking (`hr-seek=always`), guaranteeing cuts occur at the exact selected frame — never forced to the nearest keyframe.
+- ✂️ **Multi-Cut Timeline & Undo Stack (`Ctrl+Z`):**
+  Mark `[A` and `B]` and press `Delete` as many times as you want to remove segments from the head, middle, or tail. FFmpeg extracts each segment via fast input seeking (`-ss / -to`) and joins them in a single `-filter_complex` command without quality degradation or keyframe snapping.
+- 🎙️ **Automatic Multi-Track Audio Mixing (`amix`):**
+  Recording game sound and microphone on separate tracks in ShadowPlay or OBS? Toggle **Mix audio tracks** and VELOCE inspects all audio streams using `ffprobe`, merging them into a balanced stereo track automatically.
+- 🌊 **Complete Motion Blur Preset Editor:**
+  Customize every parameter with high-contrast Fluent sliders:
+  - **Mathematical Weighting Distributions:** `gaussian`, `gaussian_sym`, `vegas`, `pyramid`, `equal`, `ascending`, `descending`.
+  - **Frame Interpolation:** `SVP` (high-speed optical vectors) or `RIFE AI` (neural networks) targeting `720`, `1440`, or `2880 FPS`.
+  - **Blur Intensity (`0.10` to `3.00`)**, **Gamma Correction (`1.00` to `2.20`)**, and **NVENC CQ Quality (`10` to `30`)**.
+- ⚡ **1-Click Auto-Bootstrapper:**
+  If the `blur-cli.exe` engine is not found on your system, VELOCE displays a smart notification that queries the GitHub API, downloads the latest official release, and installs it automatically in `%LOCALAPPDATA%\VELOCE\engine`.
+- 🛡️ **Stability & Process Tree Safety:**
+  Global exception handlers with structured diagnostic logging (`%LOCALAPPDATA%\VELOCE\logs\crash.log`) and guaranteed process tree termination (`process.Kill(entireProcessTree: true)`) when cancelling or exiting.
+
+---
+
+## ⌨️ Keyboard Shortcuts
+
+| Shortcut | Action |
 | :--- | :--- |
-| `Espaço` | Play / Pause |
-| `Seta Esquerda` / `Seta Direita` | Voltar / Avançar **1 Frame Exato** |
-| `Seta Baixo` / `Seta Cima` | Pular para o **Keyframe** Anterior / Próximo |
-| `PageDown` / `PageUp` | Voltar / Avançar **60 Segundos** |
-| `Home` / `End` | Ir para o Início / Fim da Timeline |
-| `I`, `A` ou `[` | Definir Marcador de Início **`[A]`** no Frame Atual |
-| `O`, `B` ou `]` | Definir Marcador de Fim **`[B]`** no Frame Atual |
-| `X` | Limpar Seleção `[A - B]` |
-| `Delete` | **Recortar (Remover)** o Trecho Selecionado `[A - B]` |
-| `Ctrl + Z` | **Desfazer** o Último Corte |
-| `Ctrl + Enter` | Iniciar Renderização (**`⚡ CORTAR & APLICAR BLUR`**) |
+| `Space` | Play / Pause |
+| `Left Arrow` / `Right Arrow` | Step Backward / Forward **Exact 1 Frame** |
+| `Down Arrow` / `Up Arrow` | Jump to Previous / Next **Keyframe** |
+| `PageDown` / `PageUp` | Jump Backward / Forward **60 Seconds** |
+| `Home` / `End` | Jump to Start / End of Timeline |
+| `I`, `A` or `[` | Set Start Marker **`[A]`** at Current Frame |
+| `O`, `B` or `]` | Set End Marker **`[B]`** at Current Frame |
+| `X` | Clear Selection `[A - B]` |
+| `Delete` | **Cut (Delete)** Selected Range `[A - B]` |
+| `Ctrl + Z` | **Undo** Last Cut |
+| `Ctrl + Enter` | Start Render (**`⚡ CUT & APPLY BLUR`**) |
 
 ---
 
-## 🏗️ Arquitetura do Pipeline
+## 🏗️ Pipeline Architecture
 
 ```mermaid
 graph LR
-    A["🎬 Vídeo Bruto (60-240 FPS)"] --> B["🔍 ffprobe Metadata & Audio Streams"]
+    A["🎬 Raw Clip (60-240 FPS)"] --> B["🔍 ffprobe Metadata & Audio Streams"]
     B --> C["🖥️ libmpv D3D11 + EDL Virtual Timeline"]
-    C --> D["✂️ Etapa 1: FFmpeg Fast-Seek & Concat (-ss/-to + amix)"]
-    D --> E["🌊 Etapa 2: Tekno Blur CLI (SVP/RIFE 1440-2880 FPS)"]
-    E --> F["📦 Etapa 3: Compressão GPU (NVENC/AMF/QSV bt709)"]
-    F --> G["✅ Vídeo Final (_blur.mp4)"]
+    C --> D["✂️ Stage 1: FFmpeg Fast-Seek & Concat (-ss/-to + amix)"]
+    D --> E["🌊 Stage 2: Tekno Blur CLI (SVP/RIFE 1440-2880 FPS)"]
+    E --> F["📦 Stage 3: GPU Compression (NVENC/AMF/QSV bt709)"]
+    F --> G["✅ Output Video (_blur.mp4)"]
 ```
 
 ---
 
-## 🚀 Download & Instalação
+## 🚀 Download & Installation
 
-Escolha a opção ideal para o seu fluxo na aba [**Releases Oficiais**](https://github.com/1GabsFps/veloce-cut/releases/latest):
+Choose the distribution that best suits your workflow from the [**Official Releases**](https://github.com/1GabsFps/veloce-cut/releases/latest):
 
-| Arquivo | Tipo | Descrição | Download |
+| File | Type | Description | Download |
 | :--- | :--- | :--- | :--- |
-| **`Veloce.exe`** | **Standalone Portátil** | Executável único direto. Não requer instalação — basta baixar e rodar. | [⬇️ Baixar .exe](https://github.com/1GabsFps/veloce-cut/releases/download/v1.0.0/Veloce.exe) |
-| **`Veloce-Setup.exe`** | **Instalador Windows** | Cria atalhos no Menu Iniciar e na Área de Trabalho com desinstalador nativo. | [⬇️ Baixar Instalador](https://github.com/1GabsFps/veloce-cut/releases/download/v1.0.0/Veloce-Setup.exe) |
-| **`VELOCE-v1.0.0-win-x64.zip`** | **Arquivo Portátil (.zip)** | Pacote zipado completo contendo todas as dependências descompactadas. | [⬇️ Baixar .zip](https://github.com/1GabsFps/veloce-cut/releases/download/v1.0.0/VELOCE-v1.0.0-win-x64.zip) |
+| **`Veloce.exe`** | **Standalone Portable** | Single standalone executable. Zero installation required — download and run. | [⬇️ Download .exe](https://github.com/1GabsFps/veloce-cut/releases/download/v1.0.0/Veloce.exe) |
+| **`Veloce-Setup.exe`** | **Windows Installer** | Creates desktop & start menu shortcuts with a native uninstaller. | [⬇️ Download Installer](https://github.com/1GabsFps/veloce-cut/releases/download/v1.0.0/Veloce-Setup.exe) |
+| **`VELOCE-v1.0.0-win-x64.zip`** | **Portable Archive (.zip)** | Full zipped distribution package containing all unpackaged dependencies. | [⬇️ Download .zip](https://github.com/1GabsFps/veloce-cut/releases/download/v1.0.0/VELOCE-v1.0.0-win-x64.zip) |
 
-### Como Usar
-1. Baixe o **`Veloce.exe`** direto ou instale via **`Veloce-Setup.exe`**;
-2. Arraste um vídeo de gameplay para a janela (ou use *"Abrir com -> VELOCE"* pelo Windows Explorer);
-3. Use os atalhos `[A` e `B]` para marcar o início e o fim de um trecho e pressione `Delete` para cortar;
-4. Escolha o seu perfil de Motion Blur no painel lateral esquerdo e clique em **`⚡ CORTAR & APLICAR BLUR`**.
+### Quick Start
+1. Download **`Veloce.exe`** directly or install via **`Veloce-Setup.exe`**;
+2. Drag and drop any gameplay video into the window (or use *"Open with -> VELOCE"* in Windows Explorer);
+3. Use shortcuts `[A` and `B]` to mark footage you wish to remove and press `Delete` to cut;
+4. Select your Motion Blur preset on the left panel and click **`⚡ CUT & APPLY BLUR`**.
 
 > [!NOTE]
-> **Aviso do Windows SmartScreen:** Por ser um software de código aberto recém-lançado e sem certificado comercial pago, o Windows pode exibir uma tela azul de aviso. Basta clicar em **"Mais informações"** e depois em **"Executar assim mesmo"**. O código-fonte é 100% auditável neste repositório.
+> **Windows SmartScreen Notice:** As a newly released open-source project without a paid enterprise certificate, Windows may show a SmartScreen warning. Click **"More info"** and then **"Run anyway"**. The complete source code is 100% auditable in this repository.
 
 ---
 
-## 🛠️ Compilando do Código-Fonte
+## 🛠️ Building from Source
 
-### Pré-requisitos
-- Windows 10 ou 11 (x64)
+### Prerequisites
+- Windows 10 or 11 (x64)
 - [.NET 8.0 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 
-### Comandos
+### Commands
 
 ```powershell
-# 1. Compilar a solução em Release
+# 1. Build solution in Release configuration
 dotnet build Veloce.sln -c Release
 
-# 2. Gerar a build final Standalone x64 única com libmpv incorporada
+# 2. Publish single-file standalone x64 package with embedded libmpv
 dotnet publish src/Veloce.App/Veloce.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o bin
 ```
 
 ---
 
-## 🤝 Comunidade & Contribuição
+## 🤝 Community & Contributing
 
-Contribuições, correções de bugs e novas ideias são muito bem-vindas!
-* Veja nosso [Guia de Contribuição (CONTRIBUTING.md)](CONTRIBUTING.md) para detalhes de arquitetura e padrões.
-* Consulte o [Código de Conduta (CODE_OF_CONDUCT.md)](CODE_OF_CONDUCT.md) adotado pela comunidade.
-* Para relatar bugs ou sugerir novos atalhos e recursos, abra uma issue utilizando nossos [Templates de Issues](.github/ISSUE_TEMPLATE/).
-
----
-
-## 📄 Licença
-
-Este projeto é licenciado sob os termos da **GNU General Public License v3.0 (GPL-3.0)**. Consulte o arquivo [LICENSE](LICENSE) para obter o texto completo da licença.
+Contributions, bug reports, and feature requests are welcome!
+* See our [Contributing Guide (CONTRIBUTING.md)](CONTRIBUTING.md) for architecture and code standards.
+* Review our [Code of Conduct (CODE_OF_CONDUCT.md)](CODE_OF_CONDUCT.md).
+* Report bugs or suggest new features via our [Issue Templates](.github/ISSUE_TEMPLATE/).
 
 ---
 
-## 🎖️ Créditos & Ecossistema
+## 📄 License
 
-O VELOCE é construído sobre ferramentas e bibliotecas abertas:
-* [libmpv](https://mpv.io/) — Engine de reprodução e manipulação de vídeo via D3D11.
-* [Tekno Blur (`f0e/blur`)](https://github.com/f0e/blur) — Motor de interpolação e motion blur baseado em VapourSynth.
-* [FFmpeg](https://ffmpeg.org/) — Manipulação, corte frame-accurate e mixagem de streams.
-* [WPF UI](https://github.com/lepoco/wpfui) — Biblioteca Fluent Design para Windows 11.
+This project is licensed under the terms of the **GNU General Public License v3.0 (GPL-3.0)**. See the [LICENSE](LICENSE) file for the full license text.
+
+---
+
+## 🎖️ Credits & Ecosystem
+
+VELOCE is built on top of outstanding open-source tools:
+* [libmpv](https://mpv.io/) — High-performance video playback and frame manipulation engine via D3D11.
+* [Tekno Blur (`f0e/blur`)](https://github.com/f0e/blur) — VapourSynth-based motion blur and frame interpolation CLI.
+* [FFmpeg](https://ffmpeg.org/) — Multimedia decoding, frame-accurate seeking, and multi-track audio mixing.
+* [WPF UI](https://github.com/lepoco/wpfui) — Modern Fluent Design components for Windows 11.
 
 ---
 
 <div align="center">
-  <sub>Desenvolvido com foco em performance, precisão de frames e estética Windows 11 Fluent Dark.</sub>
+  <sub>Engineered for maximum frame precision, rendering performance, and Windows 11 Fluent Dark aesthetics.</sub>
 </div>

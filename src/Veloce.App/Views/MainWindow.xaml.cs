@@ -109,9 +109,15 @@ public partial class MainWindow : Window
 
         // 3. Open in video player
         _playerService.Open(path, fps);
-        PlayPauseIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Play20;
-        PlayPauseText.Text = "Play";
+        SyncPlayPauseButton();
 
+        UpdateTimelineVisuals();
+    }
+
+    private void OnToggleLanguageClicked(object sender, RoutedEventArgs e)
+    {
+        _viewModel.ToggleLanguage();
+        SyncPlayPauseButton();
         UpdateTimelineVisuals();
     }
 
@@ -119,8 +125,10 @@ public partial class MainWindow : Window
     {
         var ofd = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Selecionar Vídeo para Corte e Blur",
-            Filter = "Vídeos de Gameplay (*.mp4;*.mkv;*.mov;*.avi)|*.mp4;*.mkv;*.mov;*.avi|Todos os arquivos (*.*)|*.*"
+            Title = _viewModel.Loc.SelectVideoPrompt,
+            Filter = _viewModel.Loc.IsPortuguese
+                ? "Vídeos de Gameplay (*.mp4;*.mkv;*.mov;*.avi)|*.mp4;*.mkv;*.mov;*.avi|Todos os arquivos (*.*)|*.*"
+                : "Gameplay Videos (*.mp4;*.mkv;*.mov;*.avi)|*.mp4;*.mkv;*.mov;*.avi|All files (*.*)|*.*"
         };
 
         if (ofd.ShowDialog() == true)
@@ -364,6 +372,7 @@ public partial class MainWindow : Window
 
     private void OnJumpToMarkerAClicked(object sender, RoutedEventArgs e)
     {
+        if (!_viewModel.HasActiveSelection) return;
         _playerService.Seek(_viewModel.TimelineManager.MarkerA, exact: true);
         _viewModel.CurrentTime = _viewModel.TimelineManager.MarkerA;
         UpdateTimelineVisuals();
@@ -371,6 +380,7 @@ public partial class MainWindow : Window
 
     private void OnJumpToMarkerBClicked(object sender, RoutedEventArgs e)
     {
+        if (!_viewModel.HasActiveSelection) return;
         _playerService.Seek(_viewModel.TimelineManager.MarkerB, exact: true);
         _viewModel.CurrentTime = _viewModel.TimelineManager.MarkerB;
         UpdateTimelineVisuals();
@@ -381,9 +391,10 @@ public partial class MainWindow : Window
         bool deleted = _viewModel.DeleteSelection(out var cutPoint);
         if (deleted)
         {
+            // ApplyEdl loads the new EDL with start=<cutPoint> atomically; no extra seek needed
             var edl = _viewModel.TimelineManager.BuildMpvEdlUri(_viewModel.LoadedVideoPath);
             _playerService.ApplyEdl(edl, cutPoint);
-            _playerService.Seek(cutPoint, exact: true);
+            SyncPlayPauseButton();
             UpdateTimelineVisuals();
         }
     }
@@ -395,8 +406,22 @@ public partial class MainWindow : Window
         {
             var edl = _viewModel.TimelineManager.BuildMpvEdlUri(_viewModel.LoadedVideoPath);
             _playerService.ApplyEdl(edl, _viewModel.CurrentTime);
-            _playerService.Seek(_viewModel.CurrentTime, exact: true);
+            SyncPlayPauseButton();
             UpdateTimelineVisuals();
+        }
+    }
+
+    private void SyncPlayPauseButton()
+    {
+        if (_playerService.IsPlaying)
+        {
+            PlayPauseIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Pause20;
+            PlayPauseText.Text = _viewModel.Loc.Pause;
+        }
+        else
+        {
+            PlayPauseIcon.Symbol = Wpf.Ui.Controls.SymbolRegular.Play20;
+            PlayPauseText.Text = _viewModel.Loc.Play;
         }
     }
 
@@ -467,11 +492,12 @@ public partial class MainWindow : Window
             SelectionHighlightBorder.Visibility = Visibility.Collapsed;
             PlayheadLine.Visibility = Visibility.Collapsed;
             PlayheadThumb.Visibility = Visibility.Collapsed;
+            SeamMarkersCanvas.Children.Clear();
             return;
         }
 
         TrackProgressRect.Visibility = Visibility.Visible;
-        SelectionHighlightBorder.Visibility = Visibility.Visible;
+        SelectionHighlightBorder.Visibility = _viewModel.HasActiveSelection ? Visibility.Visible : Visibility.Collapsed;
         PlayheadLine.Visibility = Visibility.Visible;
         PlayheadThumb.Visibility = Visibility.Visible;
 
@@ -491,6 +517,52 @@ public partial class MainWindow : Window
 
         Canvas.SetLeft(SelectionHighlightBorder, selLeft);
         SelectionHighlightBorder.Width = Math.Max(3, selWidth);
+
+        // 3. Seam markers (amber ticks where previous cuts were joined)
+        UpdateSeamMarkers(width);
+    }
+
+    private static readonly System.Windows.Media.Brush SeamBrush = CreateFrozenBrush(0xF5, 0x9E, 0x0B);
+
+    private static System.Windows.Media.Brush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private int _lastSeamSignature = int.MinValue;
+
+    private void UpdateSeamMarkers(double width)
+    {
+        var seams = _viewModel.TimelineManager.GetVirtualSeamPoints();
+        var total = _viewModel.TimelineManager.RemainingDuration.TotalMilliseconds;
+
+        // Only rebuild when seams or width change (UpdateTimelineVisuals runs ~30x/s)
+        var signature = HashCode.Combine(seams.Count, (int)width, (long)total);
+        foreach (var s in seams) signature = HashCode.Combine(signature, s.Ticks);
+        if (signature == _lastSeamSignature) return;
+        _lastSeamSignature = signature;
+
+        SeamMarkersCanvas.Children.Clear();
+        if (total <= 0) return;
+
+        foreach (var seam in seams)
+        {
+            double x = Math.Clamp(width * (seam.TotalMilliseconds / total), 0, width);
+            var tick = new System.Windows.Shapes.Rectangle
+            {
+                Width = 2,
+                Height = 36,
+                Fill = SeamBrush,
+                Opacity = 0.85,
+                IsHitTestVisible = false,
+                ToolTip = $"{_viewModel.Loc.SeamTooltipPrefix} {seam:mm\\:ss\\.fff}"
+            };
+            Canvas.SetLeft(tick, x - 1);
+            Canvas.SetTop(tick, 0);
+            SeamMarkersCanvas.Children.Add(tick);
+        }
     }
 
     private void OnEditPresetClicked(object sender, RoutedEventArgs e)

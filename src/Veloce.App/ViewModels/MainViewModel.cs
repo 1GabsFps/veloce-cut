@@ -158,16 +158,44 @@ public class MainViewModel : INotifyPropertyChanged
     }
 
     public string CurrentTimeText => $"{FormatTime(CurrentTime)} / {FormatTime(_timelineManager.RemainingDuration)}";
-    public string MarkerAText => $"[A] {FormatTime(_timelineManager.MarkerA)}";
-    public string MarkerBText => $"[B] {FormatTime(_timelineManager.MarkerB)}";
+    public string MarkerAText => _timelineManager.HasActiveSelection ? $"[A] {FormatTime(_timelineManager.MarkerA)}" : "[A] --:--.---";
+    public string MarkerBText => _timelineManager.HasActiveSelection ? $"[B] {FormatTime(_timelineManager.MarkerB)}" : "[B] --:--.---";
 
     public string SelectionDurationText
     {
         get
         {
+            if (!_timelineManager.HasActiveSelection) return Loc.NoSelectionText;
             var diff = (_timelineManager.MarkerB - _timelineManager.MarkerA).Duration();
-            return $"Seleção: {diff.TotalSeconds:F2}s";
+            return $"{Loc.SelectionPrefix}: {diff.TotalSeconds:F2}s";
         }
+    }
+
+    public bool HasActiveSelection => _timelineManager.HasActiveSelection;
+    public int CutCount => _timelineManager.CutCount;
+    public int SeamCount => _timelineManager.SeamCount;
+    public string OriginalDurationText => FormatTime(_timelineManager.TotalOriginalDuration);
+    public string RemainingDurationText => FormatTime(_timelineManager.RemainingDuration);
+    public string DurationDiffText
+    {
+        get
+        {
+            var saved = _timelineManager.TotalOriginalDuration - _timelineManager.RemainingDuration;
+            return saved > TimeSpan.Zero ? $"-{saved.TotalSeconds:F1}s" : "0.0s";
+        }
+    }
+
+    public string CutSummaryText => Loc.FormatCutSummary(CutCount, OriginalDurationText, RemainingDurationText, DurationDiffText);
+    public LocalizationService Loc => LocalizationService.Instance;
+
+    public void ToggleLanguage()
+    {
+        Loc.ToggleLanguage();
+        var settings = SettingsManager.Load();
+        settings.Language = Loc.CurrentLanguageCode;
+        SettingsManager.Save(null, settings);
+        RefreshTimelineProperties();
+        OnPropertyChanged(nameof(Loc));
     }
 
     public double PlayheadPercent
@@ -203,6 +231,14 @@ public class MainViewModel : INotifyPropertyChanged
         _envDetector = new EnvironmentDetectorService();
         _currentEnv = _envDetector.Detect();
         _pipelineService = new RenderPipelineService(_presetManager, new FfmpegCommandBuilder());
+
+        var settings = SettingsManager.Load();
+        LocalizationService.Instance.SetLanguageFromCode(settings.Language);
+        LocalizationService.Instance.LanguageChanged += (_, _) =>
+        {
+            RefreshTimelineProperties();
+            OnPropertyChanged(nameof(Loc));
+        };
 
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         var velocePresets = Path.Combine(appData, "VELOCE", "presets.json");
@@ -357,21 +393,11 @@ public class MainViewModel : INotifyPropertyChanged
 
     public bool DeleteSelection(out TimeSpan cutPoint)
     {
-        var selStart = _timelineManager.MarkerA < _timelineManager.MarkerB
-            ? _timelineManager.MarkerA
-            : _timelineManager.MarkerB;
-
-        bool success = _timelineManager.DeleteSelection();
+        bool success = _timelineManager.DeleteSelection(out cutPoint);
         if (success)
         {
-            var remaining = _timelineManager.RemainingDuration;
-            cutPoint = selStart > remaining ? remaining : selStart;
             CurrentTime = cutPoint;
             RefreshTimelineProperties();
-        }
-        else
-        {
-            cutPoint = TimeSpan.Zero;
         }
         return success;
     }
@@ -383,7 +409,9 @@ public class MainViewModel : INotifyPropertyChanged
         bool success = _timelineManager.Undo();
         if (success)
         {
-            CurrentTime = TimeSpan.Zero;
+            // Keep the playhead where it is (clamped) instead of jumping to 00:00
+            var remaining = _timelineManager.RemainingDuration;
+            if (CurrentTime > remaining) CurrentTime = remaining;
             RefreshTimelineProperties();
         }
         return success;
@@ -496,6 +524,13 @@ public class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SelectionLeftPercent));
         OnPropertyChanged(nameof(SelectionWidthPercent));
         OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(HasActiveSelection));
+        OnPropertyChanged(nameof(CutCount));
+        OnPropertyChanged(nameof(SeamCount));
+        OnPropertyChanged(nameof(OriginalDurationText));
+        OnPropertyChanged(nameof(RemainingDurationText));
+        OnPropertyChanged(nameof(DurationDiffText));
+        OnPropertyChanged(nameof(CutSummaryText));
     }
 
     private static string FormatTime(TimeSpan ts)

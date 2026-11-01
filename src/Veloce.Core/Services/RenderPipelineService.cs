@@ -111,13 +111,15 @@ public class RenderPipelineService
 
         try
         {
+            var loc = LocalizationService.Instance;
+
             // Probe audio streams
-            progress?.Report(new RenderProgress("Analisando vídeo...", 2, "Inspecionando faixas de áudio"));
+            progress?.Report(new RenderProgress(loc.ProbingAudio, 2, loc.IsPortuguese ? "Inspecionando faixas de áudio" : "Inspecting audio streams"));
             int audioCount = await ProbeAudioStreamCountAsync(env.FfprobePath, request.InputVideoPath, ct);
 
             // Step 1: Trim and concat via FFmpeg
             var cutTempFile = Path.Combine(workDir, "cut_temp.mp4");
-            progress?.Report(new RenderProgress("Cortando segmentos...", 5, "Extraindo trechos da timeline"));
+            progress?.Report(new RenderProgress(loc.TrimmingSegments, 5, loc.IsPortuguese ? "Extraindo trechos da timeline" : "Extracting timeline segments"));
 
             var trimArgs = _commandBuilder.BuildTrimAndConcatArgs(
                 request.InputVideoPath,
@@ -130,7 +132,7 @@ public class RenderPipelineService
 
             await RunProcessAsync(env.FfmpegPath, trimArgs, workDir, line =>
             {
-                progress?.Report(new RenderProgress("Cortando segmentos...", 10, line));
+                progress?.Report(new RenderProgress(loc.TrimmingSegments, 10, line));
             }, ct);
 
             ct.ThrowIfCancellationRequested();
@@ -152,14 +154,14 @@ public class RenderPipelineService
             var cfgContent = _presetManager.GenerateTeknoBlurCfg(request.BlurPreset, existingTemplate);
             await File.WriteAllTextAsync(cfgTempFile, cfgContent, ct);
 
-            progress?.Report(new RenderProgress("Aplicando Motion Blur...", 15, "Iniciando blur-cli"));
+            progress?.Report(new RenderProgress(loc.ApplyingBlur, 15, loc.IsPortuguese ? "Iniciando blur-cli" : "Starting blur-cli"));
             var blurArgs = $"-i \"{cutTempFile}\" -o \"{blurTempFile}\" -c \"{cfgTempFile}\" -v";
 
             await RunProcessAsync(env.BlurCliPath, blurArgs, workDir, line =>
             {
                 var pct = TryParseProgressPercent(line, TimeSpan.FromSeconds(30));
                 double mappedPct = pct.HasValue ? 15.0 + (pct.Value * 0.65) : 40.0;
-                progress?.Report(new RenderProgress("Renderizando Blur...", mappedPct, line));
+                progress?.Report(new RenderProgress(loc.ApplyingBlur, mappedPct, line));
             }, ct);
 
             ct.ThrowIfCancellationRequested();
@@ -169,21 +171,21 @@ public class RenderPipelineService
 
             if (request.CompressionPreset.Enabled && request.CompressionPreset.TargetHeight > 0)
             {
-                progress?.Report(new RenderProgress("Comprimindo vídeo final...", 85, "Otimizando resolução e taxa de bits"));
+                progress?.Report(new RenderProgress(loc.CompressingFinal, 85, loc.IsPortuguese ? "Otimizando resolução e taxa de bits" : "Optimizing resolution and bitrate"));
                 var compArgs = _commandBuilder.BuildCompressionArgs(blurTempFile, request.CompressionPreset, env.Gpu, finalOutput);
 
                 await RunProcessAsync(env.FfmpegPath, compArgs, workDir, line =>
                 {
-                    progress?.Report(new RenderProgress("Comprimindo vídeo final...", 92, line));
+                    progress?.Report(new RenderProgress(loc.CompressingFinal, 92, line));
                 }, ct);
             }
             else
             {
-                progress?.Report(new RenderProgress("Finalizando...", 95, "Salvando arquivo original"));
+                progress?.Report(new RenderProgress(loc.Finalizing, 95, loc.IsPortuguese ? "Salvando arquivo original" : "Saving original file"));
                 File.Move(blurTempFile, finalOutput, overwrite: true);
             }
 
-            progress?.Report(new RenderProgress("Concluído!", 100, Path.GetFileName(finalOutput)));
+            progress?.Report(new RenderProgress(loc.IsPortuguese ? "Concluído!" : "Completed!", 100, Path.GetFileName(finalOutput)));
             return finalOutput;
         }
         finally

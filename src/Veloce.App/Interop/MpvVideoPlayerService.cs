@@ -35,7 +35,7 @@ public class MpvVideoPlayerService : IVideoPlayerService
     private IntPtr _mpvHandle = IntPtr.Zero;
     private DispatcherTimer? _pollTimer;
     private bool _isMpvActive = false;
-    private TimeSpan? _pendingSeekAfterLoad;
+    private readonly Veloce.Core.Services.EdlReloadGuard _edlGuard = new();
 
     public event Action<TimeSpan>? PositionChanged;
     public event Action<TimeSpan>? MediaOpened;
@@ -183,6 +183,9 @@ public class MpvVideoPlayerService : IVideoPlayerService
         var clamped = position < TimeSpan.Zero ? TimeSpan.Zero : position;
         CurrentPosition = clamped;
 
+        // A seek issued while the EDL is still loading may be dropped by mpv: re-aim the guard
+        _edlGuard.Retarget(clamped);
+
         if (_isMpvActive && _mpvHandle != IntPtr.Zero)
         {
             try
@@ -309,11 +312,15 @@ public class MpvVideoPlayerService : IVideoPlayerService
         {
             try
             {
+                bool wasPlaying = IsPlaying;
                 var startSec = startPosition.TotalSeconds.ToString("F6", CultureInfo.InvariantCulture);
+                var pauseOpt = wasPlaying ? "no" : "yes";
+
+                // Arm the guard BEFORE loadfile so no stale 0.0s tick can slip through
+                _edlGuard.Begin(startPosition, DateTime.UtcNow);
                 LibMpvInterop.MpvCommand(_mpvHandle, "loadfile", edlUri, "replace", "0", $"start={startSec}");
-                LibMpvInterop.mpv_set_property_string(_mpvHandle, "pause", "yes");
-                IsPlaying = false;
-                _pendingSeekAfterLoad = startPosition;
+                LibMpvInterop.mpv_set_property_string(_mpvHandle, "pause", pauseOpt);
+                IsPlaying = wasPlaying;
             }
             catch
             {
@@ -324,6 +331,42 @@ public class MpvVideoPlayerService : IVideoPlayerService
         {
             Seek(startPosition);
         }
+
+        PositionChanged?.Invoke(CurrentPosition);
+    }
+
+    private void DrainMpvEvents()
+    {
+        // mpv_wait_event must only be called from one thread: the UI dispatcher (this timer)
+        for (int i = 0; i < 64; i++)
+        {
+            var evPtr = LibMpvInterop.mpv_wait_event(_mpvHandle, 0);
+            int id = LibMpvInterop.ReadEventId(evPtr);
+            if (id == 0) break; // MPV_EVENT_NONE
+
+            bool wasReloading = _edlGuard.IsReloading;
+            bool reseek = _edlGuard.NeedsReseekOnRelease;
+            _edlGuard.OnMpvEvent(id);
+
+            if (wasReloading && !_edlGuard.IsReloading && reseek)
+            {
+                // User sought while loading: make sure that seek actually lands
+                SendSeekCommand(_edlGuard.Target);
+            }
+        }
+    }
+
+    private void SendSeekCommand(TimeSpan target)
+    {
+        try
+        {
+            var secStr = target.TotalSeconds.ToString("F6", CultureInfo.InvariantCulture);
+            LibMpvInterop.MpvCommand(_mpvHandle, "seek", secStr, "absolute+exact");
+        }
+        catch
+        {
+            // Ignore
+        }
     }
 
     private void OnPollTick(object? sender, EventArgs e)
@@ -332,6 +375,8 @@ public class MpvVideoPlayerService : IVideoPlayerService
         {
             try
             {
+                DrainMpvEvents();
+
                 var posPtr = LibMpvInterop.mpv_get_property_string(_mpvHandle, "time-pos");
                 if (posPtr != IntPtr.Zero)
                 {
@@ -340,20 +385,35 @@ public class MpvVideoPlayerService : IVideoPlayerService
                     if (double.TryParse(str, NumberStyles.Float, CultureInfo.InvariantCulture, out var sec))
                     {
                         var parsed = TimeSpan.FromSeconds(sec);
-                        if (_pendingSeekAfterLoad.HasValue)
+                        var target = _edlGuard.Target;
+                        var decision = _edlGuard.Evaluate(parsed, DateTime.UtcNow);
+
+                        if (decision == Veloce.Core.Services.GuardDecision.Suppress)
                         {
-                            if (parsed < TimeSpan.FromSeconds(0.05) && _pendingSeekAfterLoad.Value > TimeSpan.FromSeconds(0.1))
-                            {
-                                Seek(_pendingSeekAfterLoad.Value, exact: true);
-                                _pendingSeekAfterLoad = null;
-                                return;
-                            }
-                            _pendingSeekAfterLoad = null;
+                            // Stale clock while the EDL reloads: keep the last good position
+                            return;
+                        }
+
+                        if (decision == Veloce.Core.Services.GuardDecision.TimeoutReseek)
+                        {
+                            SendSeekCommand(target);
+                            CurrentPosition = target;
+                            PositionChanged?.Invoke(CurrentPosition);
+                            return;
                         }
 
                         CurrentPosition = parsed;
                         PositionChanged?.Invoke(CurrentPosition);
                     }
+                }
+                else if (_edlGuard.IsReloading)
+                {
+                    // time-pos unavailable while loading: only let the safety timeout progress
+                    if (_edlGuard.Evaluate(TimeSpan.FromSeconds(-1), DateTime.UtcNow) == Veloce.Core.Services.GuardDecision.TimeoutReseek)
+                    {
+                        SendSeekCommand(_edlGuard.Target);
+                    }
+                    return;
                 }
 
                 var durPtr = LibMpvInterop.mpv_get_property_string(_mpvHandle, "duration");

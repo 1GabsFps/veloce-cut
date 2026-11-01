@@ -5,6 +5,7 @@ using System.Windows;
 using ComboBox = System.Windows.Controls.ComboBox;
 using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
 using Veloce.Core.Models;
+using Veloce.Core.Services;
 
 namespace Veloce.App.Views;
 
@@ -15,6 +16,8 @@ public partial class PresetEditorWindow : Window
     private readonly Action<BlurPreset, bool> _onSave;
     private readonly Action<BlurPreset>? _onDelete;
 
+    public LocalizationService Loc => LocalizationService.Instance;
+
     public PresetEditorWindow(
         BlurPreset preset,
         string presetsFilePath,
@@ -23,6 +26,7 @@ public partial class PresetEditorWindow : Window
         Action<BlurPreset>? onDelete = null)
     {
         InitializeComponent();
+        DataContext = this;
         _preset = preset;
         _presetsFilePath = presetsFilePath;
         _onSave = onSave;
@@ -110,7 +114,7 @@ public partial class PresetEditorWindow : Window
         var newPreset = BuildPresetFromFields("preset_" + Guid.NewGuid().ToString("N")[..8]);
         if (string.Equals(newPreset.Name, _preset.Name, StringComparison.OrdinalIgnoreCase))
         {
-            newPreset.Name += " (Novo)";
+            newPreset.Name += Loc.IsPortuguese ? " (Novo)" : " (New)";
         }
         _onSave(newPreset, true);
         DialogResult = true;
@@ -120,8 +124,8 @@ public partial class PresetEditorWindow : Window
     private void OnDeleteClicked(object sender, RoutedEventArgs e)
     {
         var result = System.Windows.MessageBox.Show(
-            $"Deseja realmente excluir o preset '{_preset.Name}'?",
-            "Confirmar Exclusão",
+            Loc.ConfirmDeletePresetMessage(_preset.Name),
+            Loc.ConfirmDeletePresetTitle,
             MessageBoxButton.YesNo,
             MessageBoxImage.Question);
 
