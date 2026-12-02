@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace Veloce.App.Interop;
@@ -7,6 +8,9 @@ namespace Veloce.App.Interop;
 public static class LibMpvInterop
 {
     private const string DllName = "mpv-2.dll";
+    private static readonly object _availabilityLock = new();
+    private static bool? _cachedAvailable;
+    private static IntPtr _cachedHandle;
 
     static LibMpvInterop()
     {
@@ -16,51 +20,10 @@ public static class LibMpvInterop
             {
                 if (name == DllName || name == "libmpv-2.dll" || name == "mpv-1.dll")
                 {
-                    var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                    var p1 = Path.Combine(baseDir, "mpv-2.dll");
-                    if (File.Exists(p1) && NativeLibrary.TryLoad(p1, out var h1)) return h1;
-
-                    var p2 = Path.Combine(baseDir, "libmpv-2.dll");
-                    if (File.Exists(p2) && NativeLibrary.TryLoad(p2, out var h2)) return h2;
-
-                    var appCtxDir = AppContext.BaseDirectory;
-                    if (!string.IsNullOrEmpty(appCtxDir) && !appCtxDir.Equals(baseDir, StringComparison.OrdinalIgnoreCase))
+                    if (TryGetCachedHandle(out var resolved))
                     {
-                        var p3 = Path.Combine(appCtxDir, "mpv-2.dll");
-                        if (File.Exists(p3) && NativeLibrary.TryLoad(p3, out var h3)) return h3;
+                        return resolved;
                     }
-
-                    try
-                    {
-                        var procPath = Environment.ProcessPath;
-                        if (!string.IsNullOrEmpty(procPath))
-                        {
-                            var procDir = Path.GetDirectoryName(procPath);
-                            if (!string.IsNullOrEmpty(procDir))
-                            {
-                                var p4 = Path.Combine(procDir, "mpv-2.dll");
-                                if (File.Exists(p4) && NativeLibrary.TryLoad(p4, out var h4)) return h4;
-                            }
-                        }
-                    }
-                    catch { }
-
-                    try
-                    {
-                        var tempNet = Path.Combine(Path.GetTempPath(), ".net", "VELOCE");
-                        if (Directory.Exists(tempNet))
-                        {
-                            var mpvFiles = Directory.GetFiles(tempNet, "mpv-2.dll", SearchOption.AllDirectories);
-                            if (mpvFiles.Length > 0 && File.Exists(mpvFiles[0]) && NativeLibrary.TryLoad(mpvFiles[0], out var hExt))
-                            {
-                                return hExt;
-                            }
-                        }
-                    }
-                    catch { }
-
-                    if (NativeLibrary.TryLoad(DllName, out var h5)) return h5;
-                    if (NativeLibrary.TryLoad("libmpv-2.dll", out var h6)) return h6;
                 }
                 return IntPtr.Zero;
             });
@@ -68,6 +31,30 @@ public static class LibMpvInterop
         catch
         {
             // Ignore if resolver cannot be registered
+        }
+    }
+
+    private static bool TryGetCachedHandle(out IntPtr handle)
+    {
+        lock (_availabilityLock)
+        {
+            if (_cachedHandle != IntPtr.Zero)
+            {
+                handle = _cachedHandle;
+                return true;
+            }
+
+            if (TryLoadMpvLibrary(out var loaded) && loaded != IntPtr.Zero)
+            {
+                _cachedHandle = loaded;
+                _cachedAvailable = true;
+                handle = loaded;
+                return true;
+            }
+
+            _cachedAvailable = false;
+            handle = IntPtr.Zero;
+            return false;
         }
     }
 
@@ -133,60 +120,80 @@ public static class LibMpvInterop
         }
     }
 
-    public static bool IsMpvAvailable()
+    private static bool TryLoadMpvLibrary(out IntPtr handle)
     {
+        handle = IntPtr.Zero;
+
+        var baseDir = AppDomain.CurrentDomain.BaseDirectory;
+        var p1 = Path.Combine(baseDir, "mpv-2.dll");
+        if (File.Exists(p1) && NativeLibrary.TryLoad(p1, out handle)) return true;
+
+        var p2 = Path.Combine(baseDir, "libmpv-2.dll");
+        if (File.Exists(p2) && NativeLibrary.TryLoad(p2, out handle)) return true;
+
+        var appCtxDir = AppContext.BaseDirectory;
+        if (!string.IsNullOrEmpty(appCtxDir) && !appCtxDir.Equals(baseDir, StringComparison.OrdinalIgnoreCase))
+        {
+            var p3 = Path.Combine(appCtxDir, "mpv-2.dll");
+            if (File.Exists(p3) && NativeLibrary.TryLoad(p3, out handle)) return true;
+        }
+
         try
         {
-            var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            var p1 = Path.Combine(baseDir, "mpv-2.dll");
-            var p2 = Path.Combine(baseDir, "libmpv-2.dll");
-
-            if (File.Exists(p1) && NativeLibrary.TryLoad(p1, out var h1)) return true;
-            if (File.Exists(p2) && NativeLibrary.TryLoad(p2, out var h2)) return true;
-
-            var appCtxDir = AppContext.BaseDirectory;
-            if (!string.IsNullOrEmpty(appCtxDir) && !appCtxDir.Equals(baseDir, StringComparison.OrdinalIgnoreCase))
+            var procPath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(procPath))
             {
-                var p3 = Path.Combine(appCtxDir, "mpv-2.dll");
-                if (File.Exists(p3) && NativeLibrary.TryLoad(p3, out var h3)) return true;
-            }
-
-            try
-            {
-                var procPath = Environment.ProcessPath;
-                if (!string.IsNullOrEmpty(procPath))
+                var procDir = Path.GetDirectoryName(procPath);
+                if (!string.IsNullOrEmpty(procDir))
                 {
-                    var procDir = Path.GetDirectoryName(procPath);
-                    if (!string.IsNullOrEmpty(procDir))
-                    {
-                        var p4 = Path.Combine(procDir, "mpv-2.dll");
-                        if (File.Exists(p4) && NativeLibrary.TryLoad(p4, out var h4)) return true;
-                    }
+                    var p4 = Path.Combine(procDir, "mpv-2.dll");
+                    if (File.Exists(p4) && NativeLibrary.TryLoad(p4, out handle)) return true;
                 }
             }
-            catch { }
+        }
+        catch { }
 
-            try
+        try
+        {
+            var tempNet = Path.Combine(Path.GetTempPath(), ".net", "VELOCE");
+            if (Directory.Exists(tempNet))
             {
-                var tempNet = Path.Combine(Path.GetTempPath(), ".net", "VELOCE");
-                if (Directory.Exists(tempNet))
+                var mpvFiles = Directory.GetFiles(tempNet, "mpv-2.dll", SearchOption.AllDirectories)
+                    .OrderByDescending(File.GetLastWriteTimeUtc);
+                foreach (var mpvFile in mpvFiles)
                 {
-                    var mpvFiles = Directory.GetFiles(tempNet, "mpv-2.dll", SearchOption.AllDirectories);
-                    if (mpvFiles.Length > 0 && File.Exists(mpvFiles[0]) && NativeLibrary.TryLoad(mpvFiles[0], out var hExt))
+                    if (File.Exists(mpvFile) && NativeLibrary.TryLoad(mpvFile, out handle))
                     {
                         return true;
                     }
                 }
             }
-            catch { }
-
-            return NativeLibrary.TryLoad(DllName, out var handle) ||
-                   NativeLibrary.TryLoad("libmpv-2.dll", out handle) ||
-                   NativeLibrary.TryLoad("mpv-1.dll", out handle);
         }
-        catch
+        catch { }
+
+        return NativeLibrary.TryLoad(DllName, out handle) ||
+               NativeLibrary.TryLoad("libmpv-2.dll", out handle) ||
+               NativeLibrary.TryLoad("mpv-1.dll", out handle);
+    }
+
+    public static bool IsMpvAvailable()
+    {
+        lock (_availabilityLock)
         {
-            return false;
+            if (_cachedAvailable.HasValue)
+            {
+                return _cachedAvailable.Value;
+            }
+
+            try
+            {
+                return TryGetCachedHandle(out _);
+            }
+            catch
+            {
+                _cachedAvailable = false;
+                return false;
+            }
         }
     }
 }

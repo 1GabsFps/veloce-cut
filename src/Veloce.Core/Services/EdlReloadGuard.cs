@@ -46,6 +46,15 @@ public class EdlReloadGuard
         _startedAtUtc = nowUtc;
     }
 
+    public void Reset()
+    {
+        IsReloading = false;
+        FileLoaded = false;
+        NeedsReseekOnRelease = false;
+        Target = TimeSpan.Zero;
+        _startedAtUtc = default;
+    }
+
     /// <summary>User sought while the EDL was still loading: aim at the new position instead.</summary>
     public void Retarget(TimeSpan target)
     {

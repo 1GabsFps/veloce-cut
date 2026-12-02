@@ -1,6 +1,9 @@
 # Build results
 [Dd]ebug/
 [Rr]elease/
+publish_release/
+publish_singlefile/
+publish/
 x64/
 x86/
 [Bb]in/

@@ -116,9 +116,6 @@ public class TimelineManager
             return false;
         }
 
-        // Save snapshot for undo
-        _undoStack.Push(new List<TimeRange>(_segments));
-
         var newSegments = new List<TimeRange>();
         var curVirtualStart = TimeSpan.Zero;
 
@@ -152,8 +149,17 @@ public class TimelineManager
             curVirtualStart = curVirtualEnd;
         }
 
+        var filtered = newSegments.Where(s => s.Duration > TimeSpan.FromMilliseconds(50)).ToList();
+        if (filtered.Count == 0)
+        {
+            return false;
+        }
+
+        // Save snapshot for undo
+        _undoStack.Push(new List<TimeRange>(_segments));
+
         _segments.Clear();
-        _segments.AddRange(newSegments.Where(s => s.Duration > TimeSpan.FromMilliseconds(5)));
+        _segments.AddRange(filtered);
 
         ClearSelection();
         var remaining = RemainingDuration;

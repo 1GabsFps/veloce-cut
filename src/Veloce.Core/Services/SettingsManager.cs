@@ -12,29 +12,33 @@ public static class SettingsManager
     public static string GetDefaultSettingsFilePath()
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        var velocePath = Path.Combine(localAppData, "VELOCE", "settings.json");
-        var legacyPath = Path.Combine(localAppData, "VELOCE", "settings.json");
-
-        if (!File.Exists(velocePath) && File.Exists(legacyPath))
-        {
-            return legacyPath;
-        }
-
-        return velocePath;
+        return Path.Combine(localAppData, "VELOCE", "settings.json");
     }
 
     public static UserSettings Load(string? filePath = null)
     {
-        filePath ??= GetDefaultSettingsFilePath();
+        var targetPath = filePath ?? GetDefaultSettingsFilePath();
 
-        if (!File.Exists(filePath))
+        if (!File.Exists(targetPath) && filePath == null)
+        {
+            var legacyPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "QuickBlur",
+                "settings.json");
+            if (File.Exists(legacyPath))
+            {
+                targetPath = legacyPath;
+            }
+        }
+
+        if (!File.Exists(targetPath))
         {
             return new UserSettings();
         }
 
         try
         {
-            var json = File.ReadAllText(filePath);
+            var json = File.ReadAllText(targetPath);
             return JsonSerializer.Deserialize<UserSettings>(json, JsonOptions) ?? new UserSettings();
         }
         catch
@@ -54,6 +58,8 @@ public static class SettingsManager
         }
 
         var json = JsonSerializer.Serialize(settings, JsonOptions);
-        File.WriteAllText(filePath, json);
+        var tempFile = filePath + $".tmp_{Guid.NewGuid():N}";
+        File.WriteAllText(tempFile, json);
+        File.Move(tempFile, filePath, overwrite: true);
     }
 }

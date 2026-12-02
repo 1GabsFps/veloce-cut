@@ -70,13 +70,13 @@ public class LocalizationService : INotifyPropertyChanged
     public bool IsPortuguese => _currentLanguage == AppLanguage.PtBr;
     public bool IsEnglish => _currentLanguage == AppLanguage.EnUs;
     public string CurrentLanguageCode => IsPortuguese ? "pt-BR" : "en-US";
-    public string LanguageToggleButtonText => IsPortuguese ? "🇧🇷 PT" : "🇺🇸 EN";
+    public string LanguageToggleButtonText => IsPortuguese ? "PT" : "EN";
     public string LanguageToggleTooltip => IsPortuguese
         ? "Idioma: Português (Clique para alternar para Inglês)"
         : "Language: English (Click to switch to Portuguese)";
 
     // --- Window & Header ---
-    public string WindowTitle => "VELOCE — Frame-Accurate Video Cutter & AI Motion Blur";
+    public string WindowTitle => "VELOCE";
     public string OpenVideoTooltip => IsPortuguese ? "Abrir vídeo de gameplay (Ctrl+O)" : "Open gameplay video (Ctrl+O)";
     public string SelectVideoPrompt => IsPortuguese ? "Selecionar Vídeo" : "Browse Video";
     public string DragDropHint => IsPortuguese ? "Arraste e solte seu vídeo de gameplay aqui" : "Drag and drop your gameplay video here";
@@ -127,7 +127,7 @@ public class LocalizationService : INotifyPropertyChanged
         : "Compresses the video using GPU acceleration (NVENC/AMF/QSV) for fast upload and web file size limits.";
 
     // --- Render Controls & Status ---
-    public string CutAndApplyBlurButtonText => IsPortuguese ? "⚡ CORTAR & APLICAR BLUR" : "⚡ CUT & APPLY BLUR";
+    public string CutAndApplyBlurButtonText => IsPortuguese ? "CORTAR & APLICAR BLUR" : "CUT & APPLY BLUR";
     public string CutAndApplyBlurTooltip => IsPortuguese ? "Inicia a renderização dos cortes e aplicação de blur (Ctrl+Enter)" : "Start cutting and rendering motion blur (Ctrl+Enter)";
     public string CancelButtonText => IsPortuguese ? "Cancelar" : "Cancel";
     public string OpenFolderButtonText => IsPortuguese ? "Abrir Pasta" : "Open Folder";
@@ -156,6 +156,14 @@ public class LocalizationService : INotifyPropertyChanged
     public string RenderCompleted(string file) => IsPortuguese ? $"Renderização concluída! Salvo em: {file}" : $"Render completed! Saved to: {file}";
     public string RenderCancelled => IsPortuguese ? "Renderização cancelada." : "Render cancelled.";
     public string RenderError(string msg) => IsPortuguese ? $"Erro na renderização: {msg}" : $"Render error: {msg}";
+    public string ErrorNoticeTitle => IsPortuguese ? "Falha no Processamento" : "Processing Failed";
+    public string CopyErrorButton => IsPortuguese ? "Copiar Erro" : "Copy Error";
+    public string ViewDetailsButton => IsPortuguese ? "Ver Detalhes" : "View Details";
+    public string ErrorDetailsTitle => IsPortuguese ? "Detalhes do Erro - VELOCE" : "Error Details - VELOCE";
+    public string OpenLogFileButton => IsPortuguese ? "Abrir Log" : "Open Log";
+    public string CopyAllButton => IsPortuguese ? "Copiar Tudo" : "Copy All";
+    public string CloseButton => IsPortuguese ? "Fechar" : "Close";
+    public string CopiedToast => IsPortuguese ? "Copiado para a área de transferência!" : "Copied to clipboard!";
 
     // --- Dynamic Cut Summary ---
     public string FormatCutSummary(int count, string original, string remaining, string diff)
@@ -171,7 +179,7 @@ public class LocalizationService : INotifyPropertyChanged
             ? (IsPortuguese ? "corte" : "cut")
             : (IsPortuguese ? "cortes" : "cuts");
 
-        return $"✂ {count} {cutWord} | {original} → {remaining} ({diff})";
+        return $"{count} {cutWord} | {original} → {remaining} ({diff})";
     }
 
     // --- Preset Editor ---
@@ -180,7 +188,13 @@ public class LocalizationService : INotifyPropertyChanged
     public string BlurAmountLabel => IsPortuguese ? "Intensidade do Blur (Amount)" : "Blur Intensity (Amount)";
     public string WeightingLabel => IsPortuguese ? "Ponderação (Weighting Distribution)" : "Weighting Distribution";
     public string InterpolationLabel => IsPortuguese ? "Interpolação (Frame Interpolation)" : "Frame Interpolation";
-    public string TargetFpsLabel => IsPortuguese ? "FPS Alvo Interpolado" : "Target Interpolated FPS";
+    public string InterpolateCheckboxLabel => IsPortuguese ? "Interpolar quadros (SVP / RIFE)" : "Interpolate frames (SVP / RIFE)";
+    public string InterpolateCheckboxSubtext => IsPortuguese
+        ? "Recomendado para gravações de 60 FPS. Desative para clipes de 120/240 FPS (mesclagem natural de alta fidelidade sem artefatos)."
+        : "Recommended for 60 FPS footage. Disable for 120/240 FPS clips (high-fidelity natural blending without artifacts).";
+    public string InterpolationMethodLabel => IsPortuguese ? "Método de Interpolação" : "Interpolation Method";
+    public string InterpolatedFpsLabel => IsPortuguese ? "FPS Intermediário Sintético" : "Synthetic Intermediate FPS";
+    public string TargetFpsLabel => IsPortuguese ? "FPS de Saída (Output FPS)" : "Output FPS";
     public string GammaCorrectionLabel => IsPortuguese ? "Correção Gamma" : "Gamma Correction";
     public string CompressionCqLabel => IsPortuguese ? "Qualidade de Compressão (CQ / CRF)" : "Compression Quality (CQ / CRF)";
     public string SaveButton => IsPortuguese ? "Salvar" : "Save";

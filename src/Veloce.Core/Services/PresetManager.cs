@@ -125,25 +125,47 @@ smooth string:
         File.WriteAllText(jsonFilePath, json, Encoding.UTF8);
     }
 
-    public string GenerateTeknoBlurCfg(BlurPreset preset, string? existingUserBlurCfgContent = null)
+    public string GenerateTeknoBlurCfg(
+        BlurPreset preset,
+        string? existingUserBlurCfgContent = null,
+        GpuVendor? gpu = null,
+        bool forceCpuGpuFallback = false)
     {
         var template = !string.IsNullOrWhiteSpace(existingUserBlurCfgContent)
             ? existingUserBlurCfgContent
             : DefaultTemplateCfg;
 
-        var overrides = new Dictionary<string, string>
+        bool useGpu = !forceCpuGpuFallback && gpu != GpuVendor.Cpu;
+        string gpuFlag = useGpu ? "true" : "false";
+
+        var overrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
+            ["blur"] = "true",
             ["blur amount"] = preset.BlurAmount.ToString("0.##", CultureInfo.InvariantCulture),
             ["blur output fps"] = preset.OutputFps.ToString(CultureInfo.InvariantCulture),
             ["blur weighting"] = preset.BlurWeighting,
             ["blur gamma"] = preset.BlurGamma.ToString("0.##", CultureInfo.InvariantCulture),
             ["interpolate"] = preset.Interpolate ? "true" : "false",
+            ["deduplicate"] = preset.Interpolate ? "true" : "false",
+            ["deduplicate method"] = "svp",
             ["interpolated fps"] = preset.InterpolatedFps,
             ["interpolation method"] = preset.InterpolationMethod,
             ["rife model"] = preset.RifeModel,
-            ["quality"] = preset.Quality.ToString(CultureInfo.InvariantCulture)
+            ["pre-interpolate"] = "false",
+            ["encode preset"] = "h264",
+            ["quality"] = preset.Quality.ToString(CultureInfo.InvariantCulture),
+            ["preview"] = "false",
+            ["video container"] = "mp4",
+            ["filters"] = "false",
+            ["custom ffmpeg filters"] = "",
+            ["gpu decoding"] = gpuFlag,
+            ["gpu interpolation"] = gpuFlag,
+            ["gpu encoding"] = gpuFlag,
+            ["timescale"] = "false",
+            ["manual svp"] = "false"
         };
 
+        var replacedKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var lines = template.Replace("\r\n", "\n").Split('\n');
         var result = new StringBuilder();
 
@@ -157,6 +179,7 @@ smooth string:
                 if (trimmed.StartsWith(kv.Key + ":", StringComparison.OrdinalIgnoreCase))
                 {
                     result.AppendLine($"{kv.Key}: {kv.Value}");
+                    replacedKeys.Add(kv.Key);
                     replaced = true;
                     break;
                 }
@@ -165,6 +188,14 @@ smooth string:
             if (!replaced)
             {
                 result.AppendLine(line);
+            }
+        }
+
+        foreach (var kv in overrides)
+        {
+            if (!replacedKeys.Contains(kv.Key))
+            {
+                result.AppendLine($"{kv.Key}: {kv.Value}");
             }
         }
 

@@ -16,19 +16,23 @@ namespace Veloce.Core.Services;
 public class BootstrapperService
 {
     private const string GitHubLatestReleaseUrl = "https://api.github.com/repos/f0e/blur/releases/latest";
+    private static readonly HttpClient SharedHttpClient = new() { Timeout = TimeSpan.FromMinutes(10) };
 
     public static GitHubReleaseAsset? SelectBestAsset(IEnumerable<GitHubReleaseAsset> assets)
     {
-        var list = assets.ToList();
+        var list = assets
+            .Where(a =>
+                !a.Name.Contains("linux", StringComparison.OrdinalIgnoreCase) &&
+                !a.Name.Contains("macos", StringComparison.OrdinalIgnoreCase) &&
+                !a.Name.Contains("darwin", StringComparison.OrdinalIgnoreCase) &&
+                !a.Name.Contains("mac", StringComparison.OrdinalIgnoreCase))
+            .ToList();
         if (list.Count == 0) return null;
 
-        // 1. Look for portable Windows zip
+        // 1. Prefer portable Windows zip
         var zip = list.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
                                            (a.Name.Contains("win", StringComparison.OrdinalIgnoreCase) || a.Name.Contains("windows", StringComparison.OrdinalIgnoreCase)));
         if (zip != null) return zip;
-
-        var anyZip = list.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
-        if (anyZip != null) return anyZip;
 
         // 2. Look for Inno Setup Windows installer
         var installer = list.FirstOrDefault(a => a.Name.Contains("Installer", StringComparison.OrdinalIgnoreCase) &&
@@ -40,7 +44,11 @@ public class BootstrapperService
                                            a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
         if (cli != null) return cli;
 
-        // 4. Any Windows exe
+        // 4. Any remaining non-excluded zip
+        var anyZip = list.FirstOrDefault(a => a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase));
+        if (anyZip != null) return anyZip;
+
+        // 5. Any Windows exe
         return list.FirstOrDefault(a => a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -143,12 +151,18 @@ public class BootstrapperService
                     CreateNoWindow = true
                 };
 
-                using var proc = Process.Start(psi) ?? throw new InvalidOperationException("Não foi possível iniciar o instalador do Tekno Blur.");
+                using var proc = Process.Start(psi) ?? throw new InvalidOperationException(
+                    LocalizationService.Instance.IsPortuguese
+                        ? "Não foi possível iniciar o instalador do Tekno Blur."
+                        : "Could not start the Tekno Blur installer.");
                 await proc.WaitForExitAsync(ct);
 
                 if (proc.ExitCode != 0)
                 {
-                    throw new InvalidOperationException($"Instalação do Tekno Blur falhou com código de saída {proc.ExitCode}.");
+                    throw new InvalidOperationException(
+                        LocalizationService.Instance.IsPortuguese
+                            ? $"Instalação do Tekno Blur falhou com código de saída {proc.ExitCode}."
+                            : $"Tekno Blur installation failed with exit code {proc.ExitCode}.");
                 }
             }
             else
@@ -165,16 +179,22 @@ public class BootstrapperService
         IProgress<string>? statusText = null,
         CancellationToken ct = default)
     {
-        using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        bool pt = LocalizationService.Instance.IsPortuguese;
 
-        statusText?.Report("Consultando versão mais recente do Tekno Blur...");
+        statusText?.Report(pt
+            ? "Consultando versão mais recente do Tekno Blur..."
+            : "Checking latest Tekno Blur release...");
         progress?.Report(5.0);
 
-        var assets = await FetchLatestReleaseAssetsAsync(client, ct);
+        var assets = await FetchLatestReleaseAssetsAsync(SharedHttpClient, ct);
         var selectedAsset = SelectBestAsset(assets)
-            ?? throw new InvalidOperationException("Nenhum executável ou pacote compatível encontrado no repositório do Tekno Blur.");
+            ?? throw new InvalidOperationException(pt
+                ? "Nenhum executável ou pacote compatível encontrado no repositório do Tekno Blur."
+                : "No compatible executable or package found in the Tekno Blur repository.");
 
-        statusText?.Report($"Baixando {selectedAsset.Name}...");
+        statusText?.Report(pt
+            ? $"Baixando {selectedAsset.Name}..."
+            : $"Downloading {selectedAsset.Name}...");
 
         var tempFile = Path.Combine(Path.GetTempPath(), $"Veloce_Download_{Guid.NewGuid():N}_{selectedAsset.Name}");
         try
@@ -184,12 +204,16 @@ public class BootstrapperService
                 // Download corresponds to 10% to 80% of total progress
                 double overall = 10.0 + (pct * 0.70);
                 progress?.Report(overall);
-                statusText?.Report($"Baixando motor de Motion Blur ({pct:F0}%)...");
+                statusText?.Report(pt
+                    ? $"Baixando motor de Motion Blur ({pct:F0}%)..."
+                    : $"Downloading Motion Blur engine ({pct:F0}%)...");
             });
 
-            await DownloadFileWithProgressAsync(client, selectedAsset.DownloadUrl, tempFile, downloadProgress, ct);
+            await DownloadFileWithProgressAsync(SharedHttpClient, selectedAsset.DownloadUrl, tempFile, downloadProgress, ct);
 
-            statusText?.Report("Instalando e configurando motor local...");
+            statusText?.Report(pt
+                ? "Instalando e configurando motor local..."
+                : "Installing and configuring local engine...");
             progress?.Report(85.0);
 
             var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -219,7 +243,9 @@ public class BootstrapperService
             SettingsManager.Save(null, settings);
 
             progress?.Report(100.0);
-            statusText?.Report("Motor de Motion Blur configurado com sucesso!");
+            statusText?.Report(pt
+                ? "Motor de Motion Blur configurado com sucesso!"
+                : "Motion Blur engine configured successfully!");
 
             return detected;
         }

@@ -15,9 +15,9 @@ public class EnvironmentDetectorService
 
         string baseDir = AppDomain.CurrentDomain.BaseDirectory;
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        string localAppDir = Directory.Exists(Path.Combine(localAppData, "VELOCE", "engine"))
-            ? Path.Combine(localAppData, "VELOCE")
-            : Path.Combine(localAppData, "VELOCE");
+        var veloceDir = Path.Combine(localAppData, "VELOCE");
+        var legacyDir = Path.Combine(localAppData, "QuickBlur");
+        string localAppDir = Directory.Exists(veloceDir) || !Directory.Exists(legacyDir) ? veloceDir : legacyDir;
 
         string blurCli = FindBlurCliPath(baseDir, localAppDir, settingsBlurCli);
         string? blurDir = !string.IsNullOrEmpty(blurCli) ? Path.GetDirectoryName(blurCli) : null;
@@ -28,11 +28,26 @@ public class EnvironmentDetectorService
         string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         string blurConfigDir = Path.Combine(appData, "blur");
 
-        GpuVendor gpu = GpuVendor.Nvidia;
+        GpuVendor gpu;
+        string? blurCfgContent = null;
         string blurCfgPath = Path.Combine(blurConfigDir, "blur.cfg");
+        string dotBlurCfgPath = Path.Combine(blurConfigDir, ".blur-config.cfg");
         if (File.Exists(blurCfgPath))
         {
-            gpu = ParseGpuVendorFromBlurCfg(File.ReadAllText(blurCfgPath));
+            blurCfgContent = File.ReadAllText(blurCfgPath);
+        }
+        else if (File.Exists(dotBlurCfgPath))
+        {
+            blurCfgContent = File.ReadAllText(dotBlurCfgPath);
+        }
+
+        if (!string.IsNullOrEmpty(blurCfgContent))
+        {
+            gpu = ParseGpuVendorFromBlurCfg(blurCfgContent);
+        }
+        else
+        {
+            gpu = DetectSystemGpuVendor();
         }
 
         return new EnvironmentPaths(
@@ -46,18 +61,24 @@ public class EnvironmentDetectorService
 
     public string FindBlurCliPath(string? baseDir = null, string? localAppDir = null, string? customSettingsPath = null)
     {
-        // 1. Local portable folder next to executable: ./engine/blur-cli.exe
+        // 1. Local portable folder next to executable: ./engine/blur-cli.exe (or nested inside ./engine)
         if (!string.IsNullOrEmpty(baseDir))
         {
             var portable = Path.Combine(baseDir, "engine", "blur-cli.exe");
             if (File.Exists(portable)) return portable;
+
+            var portableNested = FindInEngineRecursive(baseDir, "blur-cli.exe");
+            if (!string.IsNullOrEmpty(portableNested)) return portableNested;
         }
 
-        // 2. App data directory: %LOCALAPPDATA%\Veloce\engine\blur-cli.exe
+        // 2. App data directory: %LOCALAPPDATA%\VELOCE\engine\blur-cli.exe (or nested inside engine)
         if (!string.IsNullOrEmpty(localAppDir))
         {
             var localApp = Path.Combine(localAppDir, "engine", "blur-cli.exe");
             if (File.Exists(localApp)) return localApp;
+
+            var localNested = FindInEngineRecursive(localAppDir, "blur-cli.exe");
+            if (!string.IsNullOrEmpty(localNested)) return localNested;
         }
 
         // 3. Saved configuration path in settings.json
@@ -104,18 +125,24 @@ public class EnvironmentDetectorService
 
     public string FindFfmpegPath(string? baseDir = null, string? localAppDir = null, string? blurDir = null, string? customSettingsPath = null)
     {
-        // 1. Portable: ./engine/lib/ffmpeg/ffmpeg.exe
+        // 1. Portable: ./engine/lib/ffmpeg/ffmpeg.exe (or nested inside ./engine)
         if (!string.IsNullOrEmpty(baseDir))
         {
             var portable = Path.Combine(baseDir, "engine", "lib", "ffmpeg", "ffmpeg.exe");
             if (File.Exists(portable)) return portable;
+
+            var portableNested = FindInEngineRecursive(baseDir, "ffmpeg.exe");
+            if (!string.IsNullOrEmpty(portableNested)) return portableNested;
         }
 
-        // 2. LocalAppData: %LOCALAPPDATA%\Veloce\engine\lib\ffmpeg\ffmpeg.exe
+        // 2. LocalAppData: %LOCALAPPDATA%\VELOCE\engine\lib\ffmpeg\ffmpeg.exe (or nested inside engine)
         if (!string.IsNullOrEmpty(localAppDir))
         {
             var localApp = Path.Combine(localAppDir, "engine", "lib", "ffmpeg", "ffmpeg.exe");
             if (File.Exists(localApp)) return localApp;
+
+            var localNested = FindInEngineRecursive(localAppDir, "ffmpeg.exe");
+            if (!string.IsNullOrEmpty(localNested)) return localNested;
         }
 
         // 3. Next to detected blur-cli.exe: {blurDir}\lib\ffmpeg\ffmpeg.exe
@@ -140,18 +167,24 @@ public class EnvironmentDetectorService
 
     public string FindFfprobePath(string? baseDir = null, string? localAppDir = null, string? blurDir = null, string? ffmpegPath = null, string? customSettingsPath = null)
     {
-        // 1. Portable: ./engine/lib/ffmpeg/ffprobe.exe
+        // 1. Portable: ./engine/lib/ffmpeg/ffprobe.exe (or nested inside ./engine)
         if (!string.IsNullOrEmpty(baseDir))
         {
             var portable = Path.Combine(baseDir, "engine", "lib", "ffmpeg", "ffprobe.exe");
             if (File.Exists(portable)) return portable;
+
+            var portableNested = FindInEngineRecursive(baseDir, "ffprobe.exe");
+            if (!string.IsNullOrEmpty(portableNested)) return portableNested;
         }
 
-        // 2. LocalAppData: %LOCALAPPDATA%\Veloce\engine\lib\ffmpeg\ffprobe.exe
+        // 2. LocalAppData: %LOCALAPPDATA%\VELOCE\engine\lib\ffmpeg\ffprobe.exe (or nested inside engine)
         if (!string.IsNullOrEmpty(localAppDir))
         {
             var localApp = Path.Combine(localAppDir, "engine", "lib", "ffmpeg", "ffprobe.exe");
             if (File.Exists(localApp)) return localApp;
+
+            var localNested = FindInEngineRecursive(localAppDir, "ffprobe.exe");
+            if (!string.IsNullOrEmpty(localNested)) return localNested;
         }
 
         // 3. Next to blurDir: {blurDir}\lib\ffmpeg\ffprobe.exe
@@ -226,7 +259,7 @@ public class EnvironmentDetectorService
             var psi = new ProcessStartInfo
             {
                 FileName = ffprobePath,
-                Arguments = $"-v error -show_entries format=duration -select_streams v:0 -show_entries stream=r_frame_rate -of default=noprint_wrappers=1:nokey=1 \"{videoPath}\"",
+                Arguments = $"-v error -show_entries format=duration -select_streams v:0 -show_entries stream=avg_frame_rate,r_frame_rate -of default=noprint_wrappers=1 \"{videoPath}\"",
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
@@ -236,20 +269,36 @@ public class EnvironmentDetectorService
             using var process = Process.Start(psi);
             if (process == null) return (TimeSpan.Zero, 60.0);
 
+            var errTask = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(3000);
-
-            var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            string durStr = lines.Length > 0 ? lines[0] : "0";
-            string fpsStr = lines.Length > 1 ? lines[1] : "60/1";
-
-            if (lines.Length >= 2 && lines[0].Contains('/'))
+            if (!process.WaitForExit(3000))
             {
-                fpsStr = lines[0];
-                durStr = lines[1];
+                try { process.Kill(true); } catch { }
+                return (TimeSpan.Zero, 60.0);
             }
 
-            return ParseFfprobeOutput(durStr, fpsStr);
+            try { errTask.Wait(1000); } catch { }
+
+            string durStr = "0";
+            string avgFpsStr = "";
+            string rFpsStr = "";
+            foreach (var rawLine in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (rawLine.StartsWith("duration=", StringComparison.OrdinalIgnoreCase))
+                    durStr = rawLine.Substring("duration=".Length);
+                else if (rawLine.StartsWith("avg_frame_rate=", StringComparison.OrdinalIgnoreCase))
+                    avgFpsStr = rawLine.Substring("avg_frame_rate=".Length);
+                else if (rawLine.StartsWith("r_frame_rate=", StringComparison.OrdinalIgnoreCase))
+                    rFpsStr = rawLine.Substring("r_frame_rate=".Length);
+            }
+
+            var avgParsed = !string.IsNullOrEmpty(avgFpsStr) ? ParseFfprobeOutput(durStr, avgFpsStr) : (Duration: TimeSpan.Zero, Fps: 0d);
+            if (avgParsed.Fps > 0 && avgParsed.Fps <= 1000 && !string.Equals(avgFpsStr, "0/0", StringComparison.Ordinal))
+            {
+                return avgParsed;
+            }
+
+            return ParseFfprobeOutput(durStr, string.IsNullOrEmpty(rFpsStr) ? "60/1" : rFpsStr);
         }
         catch
         {
@@ -276,7 +325,32 @@ public class EnvironmentDetectorService
                 }
             }
         }
-        return GpuVendor.Nvidia;
+        return DetectSystemGpuVendor();
+    }
+
+    private static GpuVendor DetectSystemGpuVendor()
+    {
+        if (File.Exists(Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe")))
+        {
+            return GpuVendor.Nvidia;
+        }
+        return GpuVendor.Cpu;
+    }
+
+    private static string? FindInEngineRecursive(string rootDir, string exeName)
+    {
+        var engineDir = Path.Combine(rootDir, "engine");
+        if (!Directory.Exists(engineDir)) return null;
+
+        try
+        {
+            var matches = Directory.GetFiles(engineDir, exeName, SearchOption.AllDirectories);
+            return matches.Length > 0 ? matches[0] : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string? FindExecutableInPath(string exeName)
