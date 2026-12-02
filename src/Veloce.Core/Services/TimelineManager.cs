@@ -19,47 +19,94 @@ public class TimelineManager
     public TimeSpan RemainingDuration => TimeSpan.FromTicks(_segments.Sum(s => s.Duration.Ticks));
     public bool CanUndo => _undoStack.Count > 0;
 
+    /// <summary>True when the user has marked [A] and/or B] since the last cut / clear.</summary>
+    public bool HasActiveSelection { get; private set; }
+
+    /// <summary>Total number of cut operations performed (head, middle or tail cuts).</summary>
+    public int CutCount => _undoStack.Count;
+
+    /// <summary>Number of internal seams (joins between non-contiguous source segments).</summary>
+    public int SeamCount => Math.Max(0, _segments.Count - 1);
+
+    public TimeSpan SelectionStart => MarkerA < MarkerB ? MarkerA : MarkerB;
+    public TimeSpan SelectionEnd => MarkerA > MarkerB ? MarkerA : MarkerB;
+
     public void LoadVideo(TimeSpan totalDuration)
     {
         TotalOriginalDuration = totalDuration;
         _segments.Clear();
         _undoStack.Clear();
+        HasActiveSelection = false;
+        MarkerA = TimeSpan.Zero;
+        MarkerB = TimeSpan.Zero;
 
         if (totalDuration > TimeSpan.Zero)
         {
             _segments.Add(new TimeRange(TimeSpan.Zero, totalDuration));
-            MarkerA = TimeSpan.Zero;
-            MarkerB = totalDuration;
-        }
-        else
-        {
-            MarkerA = TimeSpan.Zero;
-            MarkerB = TimeSpan.Zero;
         }
     }
 
+    /// <summary>
+    /// Sets [A]. Without an active selection, selects [t → end] so that A + Delete trims the tail.
+    /// </summary>
     public void SetMarkerA(TimeSpan virtualTime)
     {
-        MarkerA = Clamp(virtualTime, TimeSpan.Zero, RemainingDuration);
+        var t = Clamp(virtualTime, TimeSpan.Zero, RemainingDuration);
+        if (!HasActiveSelection)
+        {
+            MarkerB = RemainingDuration;
+            HasActiveSelection = true;
+        }
+        MarkerA = t;
     }
 
+    /// <summary>
+    /// Sets B]. Without an active selection, selects [0 → t] so that B + Delete trims the head.
+    /// </summary>
     public void SetMarkerB(TimeSpan virtualTime)
     {
-        MarkerB = Clamp(virtualTime, TimeSpan.Zero, RemainingDuration);
+        var t = Clamp(virtualTime, TimeSpan.Zero, RemainingDuration);
+        if (!HasActiveSelection)
+        {
+            MarkerA = TimeSpan.Zero;
+            HasActiveSelection = true;
+        }
+        MarkerB = t;
     }
 
     public void ClearSelection()
     {
+        HasActiveSelection = false;
         MarkerA = TimeSpan.Zero;
-        MarkerB = RemainingDuration;
+        MarkerB = TimeSpan.Zero;
     }
 
-    public bool DeleteSelection()
+    /// <summary>Virtual-time positions where two non-contiguous source segments are joined.</summary>
+    public IReadOnlyList<TimeSpan> GetVirtualSeamPoints()
     {
-        if (_segments.Count == 0) return false;
+        var seams = new List<TimeSpan>();
+        var acc = TimeSpan.Zero;
+        for (int i = 0; i < _segments.Count - 1; i++)
+        {
+            acc += _segments[i].Duration;
+            seams.Add(acc);
+        }
+        return seams;
+    }
 
-        var selStart = MarkerA < MarkerB ? MarkerA : MarkerB;
-        var selEnd = MarkerA > MarkerB ? MarkerA : MarkerB;
+    public bool DeleteSelection() => DeleteSelection(out _);
+
+    /// <summary>
+    /// Removes the active [A, B] selection and joins the remaining parts.
+    /// <paramref name="cutPoint"/> is the virtual time where the playhead should land (the seam).
+    /// </summary>
+    public bool DeleteSelection(out TimeSpan cutPoint)
+    {
+        cutPoint = TimeSpan.Zero;
+        if (_segments.Count == 0 || !HasActiveSelection) return false;
+
+        var selStart = SelectionStart;
+        var selEnd = SelectionEnd;
 
         if (selEnd <= selStart) return false;
 
@@ -68,9 +115,6 @@ public class TimelineManager
         {
             return false;
         }
-
-        // Save snapshot for undo
-        _undoStack.Push(new List<TimeRange>(_segments));
 
         var newSegments = new List<TimeRange>();
         var curVirtualStart = TimeSpan.Zero;
@@ -105,11 +149,21 @@ public class TimelineManager
             curVirtualStart = curVirtualEnd;
         }
 
-        _segments.Clear();
-        _segments.AddRange(newSegments.Where(s => s.Duration > TimeSpan.FromMilliseconds(5)));
+        var filtered = newSegments.Where(s => s.Duration > TimeSpan.FromMilliseconds(50)).ToList();
+        if (filtered.Count == 0)
+        {
+            return false;
+        }
 
-        MarkerA = TimeSpan.Zero;
-        MarkerB = RemainingDuration;
+        // Save snapshot for undo
+        _undoStack.Push(new List<TimeRange>(_segments));
+
+        _segments.Clear();
+        _segments.AddRange(filtered);
+
+        ClearSelection();
+        var remaining = RemainingDuration;
+        cutPoint = selStart > remaining ? remaining : selStart;
         return true;
     }
 
@@ -120,8 +174,7 @@ public class TimelineManager
         _segments.Clear();
         _segments.AddRange(_undoStack.Pop());
 
-        MarkerA = TimeSpan.Zero;
-        MarkerB = RemainingDuration;
+        ClearSelection();
         return true;
     }
 

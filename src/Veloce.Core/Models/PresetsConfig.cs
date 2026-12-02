@@ -11,6 +11,9 @@ public class BlurPreset
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
+    [JsonPropertyName("enabled")]
+    public bool Enabled { get; set; } = true;
+
     [JsonPropertyName("blur_amount")]
     public double BlurAmount { get; set; } = 1.35;
 
@@ -37,6 +40,22 @@ public class BlurPreset
 
     [JsonPropertyName("quality")]
     public int Quality { get; set; } = 14;
+
+    public static BlurPreset CreateNoBlurPreset() => new()
+    {
+        Id = "no_blur",
+        Name = "Sem Blur (Apenas Corte)",
+        Enabled = false,
+        BlurAmount = 0,
+        OutputFps = 0,
+        BlurWeighting = "equal",
+        BlurGamma = 1.0,
+        Interpolate = false,
+        InterpolatedFps = "0",
+        InterpolationMethod = "svp",
+        RifeModel = "rife-v4.26_ensembleFalse",
+        Quality = 12
+    };
 }
 
 public class CompressionPreset
@@ -76,8 +95,22 @@ public class PresetsConfig
             {
                 new()
                 {
+                    Id = "valorant_highfps",
+                    Name = "Valorant / CS2 (240 FPS High Fluidity)",
+                    BlurAmount = 0.85,
+                    OutputFps = 120,
+                    BlurWeighting = "gaussian",
+                    BlurGamma = 1.4,
+                    Interpolate = false,
+                    InterpolatedFps = "1440",
+                    InterpolationMethod = "svp",
+                    RifeModel = "rife-v4.26_ensembleFalse",
+                    Quality = 12
+                },
+                new()
+                {
                     Id = "tekno_default",
-                    Name = "Padrão (Tekno Blur)",
+                    Name = "Padrão (Tekno Blur 60 FPS)",
                     BlurAmount = 1.35,
                     OutputFps = 60,
                     BlurWeighting = "equal",
@@ -88,6 +121,7 @@ public class PresetsConfig
                     RifeModel = "rife-v4.26_ensembleFalse",
                     Quality = 14
                 },
+                BlurPreset.CreateNoBlurPreset(),
                 new()
                 {
                     Id = "smooth_light",

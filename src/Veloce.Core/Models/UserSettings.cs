@@ -12,4 +12,7 @@ public class UserSettings
 
     [JsonPropertyName("ffprobePath")]
     public string FfprobePath { get; set; } = string.Empty;
+
+    [JsonPropertyName("language")]
+    public string Language { get; set; } = "auto";
 }

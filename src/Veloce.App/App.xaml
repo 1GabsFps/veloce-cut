@@ -3,11 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
              xmlns:conv="clr-namespace:Veloce.App.Converters"
-             StartupUri="Views/MainWindow.xaml">
+             ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="pack://application:,,,/Wpf.Ui;component/Resources/Wpf.Ui.xaml" />
+                <ui:ThemesDictionary Theme="Dark" />
+                <ui:ControlsDictionary />
             </ResourceDictionary.MergedDictionaries>
 
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
@@ -57,6 +58,68 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
+                <Style.Triggers>
+                    <Trigger Property="Orientation" Value="Horizontal">
+                        <Setter Property="Width" Value="Auto"/>
+                        <Setter Property="MinWidth" Value="0"/>
+                        <Setter Property="Height" Value="8"/>
+                        <Setter Property="MinHeight" Value="8"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ScrollBar">
+                                    <Grid Background="Transparent" SnapsToDevicePixels="True">
+                                        <Track x:Name="PART_Track" IsDirectionReversed="False" Height="8">
+                                            <Track.DecreaseRepeatButton>
+                                                <RepeatButton Command="{x:Static ScrollBar.PageLeftCommand}" Opacity="0" Focusable="False"/>
+                                            </Track.DecreaseRepeatButton>
+                                            <Track.IncreaseRepeatButton>
+                                                <RepeatButton Command="{x:Static ScrollBar.PageRightCommand}" Opacity="0" Focusable="False"/>
+                                            </Track.IncreaseRepeatButton>
+                                            <Track.Thumb>
+                                                <Thumb Height="6" MinWidth="24" Cursor="Hand">
+                                                    <Thumb.Template>
+                                                        <ControlTemplate TargetType="Thumb">
+                                                            <Border x:Name="HThumbBorder" Background="#4A4A4A" CornerRadius="3"/>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="HThumbBorder" Property="Background" Value="#60A5FA"/>
+                                                                </Trigger>
+                                                                <Trigger Property="IsDragging" Value="True">
+                                                                    <Setter TargetName="HThumbBorder" Property="Background" Value="#3B82F6"/>
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Thumb.Template>
+                                                </Thumb>
+                                            </Track.Thumb>
+                                        </Track>
+                                    </Grid>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
+            <Style x:Key="TransportButtonStyle" TargetType="ui:Button">
+                <Setter Property="Appearance" Value="Secondary"/>
+                <Setter Property="Background" Value="#27272A"/>
+                <Setter Property="BorderBrush" Value="#3A3A3F"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Padding" Value="7,6"/>
+                <Setter Property="Margin" Value="0,0,3,0"/>
+            </Style>
+
+            <Style x:Key="MarkerButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource TransportButtonStyle}">
+                <Setter Property="Background" Value="#1E293B"/>
+                <Setter Property="BorderBrush" Value="#334155"/>
+                <Setter Property="Padding" Value="8,5"/>
+            </Style>
+
+            <Style x:Key="DangerTransportButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource TransportButtonStyle}">
+                <Setter Property="Background" Value="#2A1818"/>
+                <Setter Property="BorderBrush" Value="#4C2626"/>
+                <Setter Property="Padding" Value="9,5"/>
             </Style>
 
             <!-- Ensure ComboBoxItem has high-contrast opaque background and responsive hit-testing -->

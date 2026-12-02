@@ -15,7 +15,9 @@ public class FfmpegCommandBuilder
         int audioStreamCount,
         bool mixAudioTracks,
         GpuVendor gpu,
-        string outputTempFile)
+        string outputTempFile,
+        double? targetCfrFps = null,
+        CompressionPreset? inlineCompression = null)
     {
         if (segments.Count == 0)
         {
@@ -27,6 +29,24 @@ public class FfmpegCommandBuilder
 
         bool hasAudio = audioStreamCount > 0;
         int activeAudioTracks = (hasAudio && mixAudioTracks && audioStreamCount >= 2) ? audioStreamCount : (hasAudio ? 1 : 0);
+        bool useInlineComp = inlineCompression != null;
+
+        int effectiveTargetFps = (useInlineComp && inlineCompression!.TargetFps > 0)
+            ? inlineCompression.TargetFps
+            : 0;
+        string? cfrArgs = null;
+        if (effectiveTargetFps > 0)
+        {
+            cfrArgs = $"-fps_mode cfr -r {effectiveTargetFps.ToString(CultureInfo.InvariantCulture)} ";
+        }
+        else if (targetCfrFps is > 0)
+        {
+            cfrArgs = $"-fps_mode cfr -r {targetCfrFps.Value.ToString("0.###", CultureInfo.InvariantCulture)} ";
+        }
+
+        string encoderArgs = useInlineComp
+            ? GetCompressionEncoderArgs(gpu, inlineCompression!.Cq > 0 ? inlineCompression.Cq : 22)
+            : GetFastEncoderArgs(gpu);
 
         if (segments.Count == 1)
         {
@@ -36,36 +56,63 @@ public class FfmpegCommandBuilder
 
             sb.Append($"-ss {start} -to {to} -i \"{inputVideoPath}\" ");
 
-            if (activeAudioTracks > 1)
+            bool hasVideoFilter = useInlineComp && inlineCompression!.TargetHeight > 0;
+            bool hasAudioMix = activeAudioTracks > 1;
+
+            if (hasAudioMix)
             {
                 var mixInputs = new StringBuilder();
                 for (int a = 0; a < activeAudioTracks; a++)
                 {
                     mixInputs.Append($"[0:a:{a}]");
                 }
-                sb.Append($"-filter_complex \"{mixInputs}amix=inputs={activeAudioTracks}:duration=longest[outa]\" ");
-                sb.Append("-map 0:v:0 -map \"[outa]\" ");
+                if (hasVideoFilter)
+                {
+                    sb.Append($"-filter_complex \"[0:v:0]scale=-2:{inlineCompression!.TargetHeight}[outv];{mixInputs}amix=inputs={activeAudioTracks}:duration=first:normalize=0,alimiter=limit=0.95:attack=5:release=50[outa]\" ");
+                    sb.Append("-map \"[outv]\" -map \"[outa]\" ");
+                }
+                else
+                {
+                    sb.Append($"-filter_complex \"{mixInputs}amix=inputs={activeAudioTracks}:duration=first:normalize=0,alimiter=limit=0.95:attack=5:release=50[outa]\" ");
+                    sb.Append("-map 0:v:0 -map \"[outa]\" ");
+                }
             }
             else
             {
+                if (hasVideoFilter)
+                {
+                    sb.Append($"-vf \"scale=-2:{inlineCompression!.TargetHeight}\" ");
+                }
                 sb.Append("-map 0:v:0 ");
                 if (hasAudio)
                 {
-                    sb.Append("-map 0:a:0 ");
+                    sb.Append("-map 0:a:0? ");
                 }
             }
 
-            sb.Append(GetFastEncoderArgs(gpu));
+            if (!string.IsNullOrEmpty(cfrArgs))
+            {
+                sb.Append(cfrArgs);
+            }
+            sb.Append(encoderArgs);
+            if (useInlineComp)
+            {
+                sb.Append("-pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 ");
+            }
             if (hasAudio)
             {
                 sb.Append("-c:a aac -b:a 192k ");
+            }
+            if (useInlineComp)
+            {
+                sb.Append("-movflags +faststart ");
             }
 
             sb.Append($"\"{outputTempFile}\"");
             return sb.ToString().Trim();
         }
 
-        // Multi-segment concat using fast input seeking per segment
+        // Multi-segment concat using fast input seeking per segment + PTS normalization
         for (int i = 0; i < segments.Count; i++)
         {
             var seg = segments[i];
@@ -79,7 +126,8 @@ public class FfmpegCommandBuilder
 
         for (int i = 0; i < segments.Count; i++)
         {
-            concatInputs.Append($"[{i}:v:0]");
+            filterComplex.Append($"[{i}:v:0]setpts=PTS-STARTPTS[v{i}];");
+            concatInputs.Append($"[v{i}]");
             if (activeAudioTracks > 1)
             {
                 var mixInputs = new StringBuilder();
@@ -87,20 +135,27 @@ public class FfmpegCommandBuilder
                 {
                     mixInputs.Append($"[{i}:a:{a}]");
                 }
-                filterComplex.Append($"{mixInputs}amix=inputs={activeAudioTracks}:duration=longest[a{i}];");
+                filterComplex.Append($"{mixInputs}amix=inputs={activeAudioTracks}:duration=first:normalize=0,alimiter=limit=0.95:attack=5:release=50,asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[a{i}];");
                 concatInputs.Append($"[a{i}]");
             }
             else if (activeAudioTracks == 1)
             {
-                concatInputs.Append($"[{i}:a:0]");
+                filterComplex.Append($"[{i}:a:0]asetpts=PTS-STARTPTS,aresample=async=1:first_pts=0[a{i}];");
+                concatInputs.Append($"[a{i}]");
             }
         }
 
         int audioOut = hasAudio ? 1 : 0;
-        filterComplex.Append($"{concatInputs}concat=n={segments.Count}:v=1:a={audioOut}[outv]");
+        bool scaleOut = useInlineComp && inlineCompression!.TargetHeight > 0;
+        string concatVideoOut = scaleOut ? "[outv_raw]" : "[outv]";
+        filterComplex.Append($"{concatInputs}concat=n={segments.Count}:v=1:a={audioOut}{concatVideoOut}");
         if (hasAudio)
         {
             filterComplex.Append("[outa]");
+        }
+        if (scaleOut)
+        {
+            filterComplex.Append($";[outv_raw]scale=-2:{inlineCompression!.TargetHeight}[outv]");
         }
 
         sb.Append($"-filter_complex \"{filterComplex}\" ");
@@ -110,10 +165,22 @@ public class FfmpegCommandBuilder
             sb.Append("-map \"[outa]\" ");
         }
 
-        sb.Append(GetFastEncoderArgs(gpu));
+        if (!string.IsNullOrEmpty(cfrArgs))
+        {
+            sb.Append(cfrArgs);
+        }
+        sb.Append(encoderArgs);
+        if (useInlineComp)
+        {
+            sb.Append("-pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 ");
+        }
         if (hasAudio)
         {
             sb.Append("-c:a aac -b:a 192k ");
+        }
+        if (useInlineComp)
+        {
+            sb.Append("-movflags +faststart ");
         }
 
         sb.Append($"\"{outputTempFile}\"");
@@ -148,7 +215,7 @@ public class FfmpegCommandBuilder
 
         sb.Append(GetCompressionEncoderArgs(gpu, preset.Cq > 0 ? preset.Cq : 22));
         sb.Append("-pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 ");
-        sb.Append("-c:a aac -b:a 192k ");
+        sb.Append("-map 0:v:0 -map 0:a:0? -c:a copy -movflags +faststart ");
         sb.Append($"\"{outputFinalFile}\"");
 
         return sb.ToString().Trim();
@@ -158,8 +225,7 @@ public class FfmpegCommandBuilder
     {
         var dir = Path.GetDirectoryName(inputVideoPath) ?? string.Empty;
         var nameWithoutExt = Path.GetFileNameWithoutExtension(inputVideoPath);
-        var ext = Path.GetExtension(inputVideoPath);
-        if (string.IsNullOrEmpty(ext)) ext = ".mp4";
+        var ext = ".mp4";
 
         var baseCandidate = Path.Combine(dir, $"{nameWithoutExt}{suffix}{ext}");
         if (!File.Exists(baseCandidate))
@@ -181,15 +247,15 @@ public class FfmpegCommandBuilder
 
     private static string GetFastEncoderArgs(GpuVendor gpu) => gpu switch
     {
-        GpuVendor.Nvidia => "-c:v h264_nvenc -preset p1 -cq 10 ",
-        GpuVendor.Amd => "-c:v h264_amf -rc cqp -qp_i 10 -qp_p 10 -qp_b 10 ",
-        GpuVendor.Intel => "-c:v h264_qsv -global_quality 10 -preset veryfast ",
-        _ => "-c:v libx264 -preset ultrafast -crf 10 "
+        GpuVendor.Nvidia => "-c:v h264_nvenc -preset p4 -rc vbr -cq 14 -b:v 0 -pix_fmt yuv420p ",
+        GpuVendor.Amd => "-c:v h264_amf -rc cqp -qp_i 14 -qp_p 14 -qp_b 14 -pix_fmt yuv420p ",
+        GpuVendor.Intel => "-c:v h264_qsv -global_quality 14 -preset veryfast -pix_fmt yuv420p ",
+        _ => "-c:v libx264 -preset veryfast -crf 14 -pix_fmt yuv420p "
     };
 
     private static string GetCompressionEncoderArgs(GpuVendor gpu, int cq) => gpu switch
     {
-        GpuVendor.Nvidia => $"-c:v h264_nvenc -preset p5 -rc vbr -cq {cq} ",
+        GpuVendor.Nvidia => $"-c:v h264_nvenc -preset p5 -rc vbr -cq {cq} -b:v 0 ",
         GpuVendor.Amd => $"-c:v h264_amf -rc cqp -qp_i {cq} -qp_p {cq} -qp_b {cq} ",
         GpuVendor.Intel => $"-c:v h264_qsv -global_quality {cq} -preset veryfast ",
         _ => $"-c:v libx264 -preset veryfast -crf {cq} "
